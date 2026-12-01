@@ -16,7 +16,7 @@ jobs:
         working-directory: typescript
     # Requires repo secret NPM_TOKEN (Automation token with publish rights).
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -42,7 +42,7 @@ jobs:
       run:
         working-directory: python
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -64,7 +64,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Summarize
         run: |
           echo "Published pollax ${{ github.event.release.tag_name }} to npm and PyPI" >> "$GITHUB_STEP_SUMMARY"
