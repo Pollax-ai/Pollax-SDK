@@ -11,6 +11,7 @@ from .api_keys import ApiKeysResource
 from .voice_cloning import VoiceCloningResource
 from .wallet import WalletResource
 from .tts import TtsResource
+from .callbacks import CallbacksResource
 
 __all__ = [
     "AgentsResource",
@@ -24,4 +25,5 @@ __all__ = [
     "VoiceCloningResource",
     "WalletResource",
     "TtsResource",
+    "CallbacksResource",
 ]

@@ -10,3 +10,4 @@ export * from './voice-cloning';
 export * from './webhooks';
 export * from './wallet';
 export * from './tts';
+export * from './callbacks';

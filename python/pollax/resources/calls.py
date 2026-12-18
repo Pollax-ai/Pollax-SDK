@@ -141,12 +141,50 @@ class CallsResource:
         return Call(**response)
 
     def get_transcript(self, call_sid: str) -> dict:
-        """Get call transcript."""
-        return self._client.request("GET", f"/api/v1/calls/{call_sid}/transcript")
+        """The finished call's transcript."""
+        transcript = self._client.request("GET", f"/api/v1/calls/{call_sid}").get("transcript")
+        if isinstance(transcript, list):
+            lines = [
+                f"{m.get('role') or m.get('speaker') or ''}: {m.get('text') or m.get('content') or ''}"
+                for m in transcript
+            ]
+            return {"transcript": "\n".join(lines), "messages": transcript}
+        return {"transcript": transcript or "", "messages": []}
 
     def get_recording(self, call_sid: str) -> dict:
-        """Get call recording URL."""
-        return self._client.request("GET", f"/api/v1/calls/{call_sid}/recording")
+        """Where the recording is stored. ``get_recording_audio`` returns the sound itself."""
+        call = self._client.request("GET", f"/api/v1/calls/{call_sid}")
+        return {"url": call.get("recording_url")}
+
+    def get_recording_audio(self, call_sid: str) -> bytes:
+        """The recording's audio bytes."""
+        return self._client.request(
+            "GET", f"/api/v1/calls/{call_sid}/recording-audio", response_type="bytes", timeout=120
+        )
+
+    def get_live_transcript(self, call_sid: str, after: int = 0) -> dict:
+        """Lines spoken so far on a live call, from line ``after`` on."""
+        return self._client.request(
+            "GET", f"/api/v1/calls/{call_sid}/live-transcript", params={"after": after}
+        )
+
+    def join(self, call_sid: str, operator: Optional[dict] = None) -> dict:
+        """A microphone token so a person can join a live AI call."""
+        return self._client.request(
+            "POST", f"/api/v1/calls/{call_sid}/join", json={"operator": operator}
+        )
+
+    def control(self, call_sid: str, action: str, operator: Optional[dict] = None) -> dict:
+        """``hold`` the AI, ``resume`` it, or ``takeover`` the call."""
+        return self._client.request(
+            "POST",
+            f"/api/v1/calls/{call_sid}/control",
+            json={"action": action, "operator": operator},
+        )
+
+    def stats_summary(self, **filters) -> dict:
+        """Totals for the calls matching the filters (made, answered, talk time)."""
+        return self._client.request("GET", "/api/v1/calls/stats/summary", params=filters or None)
 
     def get_analysis(self, call_sid: str) -> Optional[dict]:
         """Best-effort post-call analysis (tries /analytics then /analysis)."""

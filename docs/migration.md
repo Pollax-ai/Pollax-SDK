@@ -85,3 +85,18 @@ pip install "pollax>=1.4.0"
 | Calls | `live({ limit })`, `liveCount()` | `live(limit=…)`, `live_count()` |
 
 `pause(id)` with no args still only stops new dials (same as 1.3). Pass `hangup_active: true` to also disconnect live / ringing legs.
+
+# Migration guide: 1.4 → 1.5
+
+```bash
+npm install pollax@^1.5.0
+pip install "pollax>=1.5.0"
+```
+
+- `campaigns.list()` now returns your campaigns. It always returned `[]` before.
+- `campaigns.rerun()` in TypeScript is typed as it always answered:
+  `{ campaign, source_campaign_id, selected_count }`. Read `result.campaign.id`.
+- `voiceCloning.create()` sends one recording. Voices for live AI calls also need
+  `consent_file` and `consent_confirmed`.
+- `agents.test`, `analytics.getAgentPerformance` and `analytics.export` are gone;
+  the API never had them.

@@ -178,8 +178,8 @@ const volume = await pollax.analytics.getCallVolume({
   period: '7d',
 });
 
-// Get agent performance
-const performance = await pollax.analytics.getAgentPerformance('agent_123');
+// How each caller number is being answered, with its spam signal
+const health = await pollax.analytics.getNumberHealth({ period: '7d' });
 ```
 
 ## Error Handling

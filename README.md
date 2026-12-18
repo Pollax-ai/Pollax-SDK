@@ -87,15 +87,16 @@ call = pollax.calls.create(
 print(f'Call initiated: {call.call_sid}')
 ```
 
-## Resources (1.4+)
+## Resources (1.5+)
 
 | Resource | Examples |
 |----------|----------|
 | `agents` | create, list, update, `setKnowledgeBaseIds` |
 | `calls` | create, list, listPage, transfer, `listTransfers`, `broadcastHistory`, `getAnalysis`, **`live` / `liveCount`** |
-| `campaigns` | create, list, start/pause/resume/complete, **`pause({ hangup_active })`**, **`hangupActive`**, `listCallLines`, `rerun`, `previewContacts` |
+| `campaigns` | create, list, start/pause/resume/complete, **`pause({ hangup_active })`**, **`hangupActive`**, `getAnalytics`, `getLogs`, `listCallLines`, `exportCallLines`, `updateTimeControls`, `rerun`, `previewContacts`, `listContactLists` |
 | `knowledge` | create (text), upload, `uploadFile`, `addUrl`, search, stats |
 | `phoneNumbers` | list, search, purchase, assign/unassign, provision/deprovision, number request |
+| `callbacks` | list, update, `callNow` |
 | `wallet` | get balance, ledger |
 | `tts` | `broadcastPreview` |
 | `webhooks` | subscriptions + `Pollax.verifyWebhookSignature` |
@@ -124,6 +125,15 @@ pollax.campaigns.hangup_active('campaign_123')
 
 live = pollax.calls.live(limit=100)
 count = pollax.calls.live_count()
+```
+
+### Campaign analytics (1.5)
+
+```typescript
+const { campaigns, total } = await pollax.campaigns.listPage({ limit: 20 });
+const { outcomes, number_health, broadcast_replies } =
+  await pollax.campaigns.getAnalytics(campaigns[0].id);
+const csv = await pollax.campaigns.exportCallLines(campaigns[0].id, { reply: 'yes' });
 ```
 
 ## Personalizing calls with variables
@@ -156,7 +166,7 @@ See [CHANGELOG.md](./CHANGELOG.md) and [docs/migration.md](./docs/migration.md).
 
 - [Quick start](./docs/quickstart.md)
 - [API reference](./docs/api-reference.md)
-- [Migration (1.2 → 1.3 / 1.4)](./docs/migration.md)
+- [Migration (up to 1.5)](./docs/migration.md)
 - [Best practices](./docs/best-practices.md)
 - [Examples](./examples)
 - [Contributing](./CONTRIBUTING.md)

@@ -32,42 +32,41 @@ export class Analytics {
   }
 
   /**
-   * Get agent performance metrics
-   * 
+   * How each caller number is being answered, with its spam signal.
+   *
    * @example
-   * const performance = await pollax.analytics.getAgentPerformance('agent_123');
+   * await pollax.analytics.getNumberHealth({ period: '7d' });
    */
-  async getAgentPerformance(agentId: string): Promise<{
-    total_calls: number;
-    success_rate: string;
-    avg_duration: string;
-    total_minutes: number;
-  }> {
-    return this.request({
-      method: 'GET',
-      url: `/api/v1/analytics/agents/${agentId}/performance`,
-    });
+  async getNumberHealth(params?: AnalyticsWindow): Promise<any> {
+    return this.request({ method: 'GET', url: '/api/v1/analytics/number-health', params });
   }
 
-  /**
-   * Export analytics data
-   * 
-   * @example
-   * const csvData = await pollax.analytics.export({
-   *   start_date: '2024-01-01',
-   *   end_date: '2024-01-31',
-   *   format: 'csv',
-   * });
-   */
-  async export(params: {
-    start_date: string;
-    end_date: string;
-    format?: 'csv' | 'json';
-  }): Promise<string | object> {
-    return this.request({
-      method: 'GET',
-      url: '/api/v1/analytics/export',
-      params,
-    });
+  /** Why calls did not connect, for the account or one campaign. */
+  async getDeliveryDiagnostics(
+    params?: AnalyticsWindow & { campaign_id?: string; mode?: string },
+  ): Promise<any> {
+    return this.request({ method: 'GET', url: '/api/v1/analytics/delivery-diagnostics', params });
   }
+
+  /** Spend over time. */
+  async getSpend(params?: AnalyticsWindow): Promise<any> {
+    return this.request({ method: 'GET', url: '/api/v1/analytics/spend', params });
+  }
+
+  /** The busiest agents. */
+  async getTopAgents(params?: AnalyticsWindow & { limit?: number }): Promise<any> {
+    return this.request({ method: 'GET', url: '/api/v1/analytics/top-agents', params });
+  }
+
+  /** Calls in progress now, against the account's limit. */
+  async getConcurrentUsage(): Promise<any> {
+    return this.request({ method: 'GET', url: '/api/v1/analytics/concurrent-usage' });
+  }
+}
+
+/** A period (`7d`) or a from/to range. */
+export interface AnalyticsWindow {
+  period?: '24h' | '7d' | '30d';
+  from?: string;
+  to?: string;
 }

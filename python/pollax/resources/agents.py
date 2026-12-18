@@ -176,25 +176,12 @@ class AgentsResource:
         """
         return self._client.request("DELETE", f"/api/v1/agents/{agent_id}")
 
-    def test(self, agent_id: str, message: str) -> dict:
-        """
-        Test an agent with a sample message.
-        
-        Args:
-            agent_id: Agent ID
-            message: Test message
-        
-        Returns:
-            Agent response
-        
-        Example:
-            >>> response = client.agents.test(
-            ...     "agent_123",
-            ...     "Hello, how can you help?",
-            ... )
-        """
+    def duplicate(self, agent_id: str) -> Agent:
+        """Copy an agent, with its prompt, voice and settings."""
+        return Agent(**self._client.request("POST", f"/api/v1/agents/{agent_id}/duplicate"))
+
+    def set_auto_callback(self, agent_id: str, enabled: bool, **limits) -> dict:
+        """Let the agent book and place call-backs by itself, or stop it."""
         return self._client.request(
-            "POST",
-            f"/api/v1/agents/{agent_id}/test",
-            json={"message": message},
+            "PUT", f"/api/v1/agents/{agent_id}/auto-callback", json={"enabled": enabled, **limits}
         )

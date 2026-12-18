@@ -1,10 +1,24 @@
 import { AxiosRequestConfig } from 'axios';
 import {
+  BroadcastRecording,
+  CallLine,
+  CallLineFilters,
+  CallLinesPage,
   Campaign,
+  CampaignActivityPage,
+  CampaignAnalytics,
+  CampaignStats,
+  CampaignTimeControls,
+  CampaignsPage,
+  ContactList,
   CreateCampaignParams,
+  RerunFilter,
+  RerunResult,
+  StagedContacts,
   UpdateCampaignParams,
 } from '../types';
 import { RequestOptions } from './calls';
+import { fileRequest } from '../files';
 
 function buildHeaders(opts?: RequestOptions): Record<string, string> | undefined {
   if (opts?.idempotencyKey) {
@@ -47,13 +61,39 @@ export class Campaigns {
    * @example
    * const campaigns = await pollax.campaigns.list({ status: 'running' });
    */
-  async list(params?: { status?: string }): Promise<Campaign[]> {
-    const res = await this.request<Campaign[] | { data?: Campaign[] }>({
+  async list(params?: {
+    status?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<Campaign[]> {
+    return (await this.listPage(params)).campaigns;
+  }
+
+  /**
+   * List campaigns with the total, for paging.
+   *
+   * @example
+   * const { campaigns, total } = await pollax.campaigns.listPage({ limit: 20, offset: 20 });
+   */
+  async listPage(params?: {
+    status?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<CampaignsPage> {
+    const res = await this.request<any>({
       method: 'GET',
       url: '/api/v1/campaigns',
       params,
     });
-    return Array.isArray(res) ? res : (res?.data ?? []);
+    const campaigns = Array.isArray(res) ? res : (res?.campaigns ?? res?.data ?? []);
+    return {
+      campaigns,
+      total: res?.total ?? campaigns.length,
+      limit: res?.limit ?? campaigns.length,
+      offset: res?.offset ?? 0,
+    };
   }
 
   /**
@@ -185,55 +225,144 @@ export class Campaigns {
   }
 
   /**
-   * Upload contacts to a campaign via CSV
-   * 
-   * @example
-   * const campaign = await pollax.campaigns.uploadContacts('campaign_123', csvFile);
+   * Add a file of extra details (matched by phone number) to a campaign.
+   * To create a campaign from a file, use `previewContacts` and then
+   * `create({ contacts_upload_id })`.
    */
-  async uploadContacts(campaignId: string, file: File | Buffer): Promise<Campaign> {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    return this.request<Campaign>({
-      method: 'POST',
-      url: `/api/v1/campaigns/${campaignId}/upload`,
-      data: formData,
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+  async uploadContacts(campaignId: string, file: File | Buffer | Blob): Promise<any> {
+    return this.request(
+      fileRequest(`/api/v1/campaigns/${campaignId}/upload-data`, file, 'contacts.csv'),
+    );
   }
 
   /**
-   * Get campaign statistics
-   * 
+   * Live totals for one campaign: contacts, calls made, answered, pickup rate.
+   *
    * @example
    * const stats = await pollax.campaigns.getStats('campaign_123');
    */
-  async getStats(campaignId: string): Promise<{
-    total_contacts: number;
-    completed_calls: number;
-    successful_calls: number;
-    failed_calls: number;
-    success_rate: string;
-  }> {
-    return this.request({
+  async getStats(campaignId: string): Promise<CampaignStats> {
+    const campaign = await this.retrieve(campaignId);
+    return (campaign.stats ?? {}) as CampaignStats;
+  }
+
+  /**
+   * Everything the campaign's Analytics page shows: call outcomes, talk time,
+   * status and hourly spread, replies to a broadcast, and how each caller
+   * number is being answered (with its spam signal).
+   *
+   * @example
+   * const { outcomes, number_health } = await pollax.campaigns.getAnalytics('campaign_123');
+   */
+  async getAnalytics(campaignId: string): Promise<CampaignAnalytics> {
+    return this.request<CampaignAnalytics>({
       method: 'GET',
-      url: `/api/v1/campaigns/${campaignId}/stats`,
+      url: `/api/v1/campaigns/${campaignId}/analytics`,
+    });
+  }
+
+  /** Who did what and when: created, paused, settings changed, completed. */
+  async getLogs(
+    campaignId: string,
+    params?: { limit?: number; offset?: number },
+  ): Promise<CampaignActivityPage> {
+    return this.request<CampaignActivityPage>({
+      method: 'GET',
+      url: `/api/v1/campaigns/${campaignId}/logs`,
+      params,
+    });
+  }
+
+  /** Totals across every campaign on the account. */
+  async getOverview(): Promise<any> {
+    return this.request({ method: 'GET', url: '/api/v1/campaigns/stats/overview' });
+  }
+
+  /**
+   * Daily calling hours. A campaign has one time zone (India by default).
+   *
+   * @example
+   * await pollax.campaigns.updateTimeControls('campaign_123', {
+   *   daily_auto_start_enabled: true,
+   *   daily_auto_start_time: '09:00',
+   *   daily_hard_stop_enabled: true,
+   *   daily_hard_stop_time: '21:00',
+   *   timezone: 'Asia/Kolkata',
+   * });
+   */
+  async updateTimeControls(campaignId: string, params: CampaignTimeControls): Promise<Campaign> {
+    return this.request<Campaign>({
+      method: 'PUT',
+      url: `/api/v1/campaigns/${campaignId}/time-controls`,
+      data: params,
+    });
+  }
+
+  /** Automatic retries: on or off, how many times, when, and after which results. */
+  async updateAutoRetry(campaignId: string, params: Record<string, any>): Promise<Campaign> {
+    return this.request<Campaign>({
+      method: 'PUT',
+      url: `/api/v1/campaigns/${campaignId}/auto-retry`,
+      data: params,
+    });
+  }
+
+  /** Let the agent book a call back when the person asks for one. */
+  async updateRescheduleSettings(
+    campaignId: string,
+    params: { call_rescheduling_enabled: boolean },
+  ): Promise<Campaign> {
+    return this.request<Campaign>({
+      method: 'PUT',
+      url: `/api/v1/campaigns/${campaignId}/reschedule-settings`,
+      data: params,
     });
   }
 
   /**
-   * List per-contact call lines for a campaign.
+   * List per-contact call lines for a campaign, with the same filters as the
+   * dashboard: status, phone, interaction level and broadcast reply.
    */
   async listCallLines(
     campaignId: string,
-    params?: { limit?: number },
-  ): Promise<any> {
-    return this.request({
+    params?: CallLineFilters & {
+      limit?: number;
+      offset?: number;
+      sort?: 'phone_number' | 'status' | 'created_at' | 'updated_at';
+      order?: 'asc' | 'desc';
+    },
+  ): Promise<CallLinesPage> {
+    return this.request<CallLinesPage>({
       method: 'GET',
       url: `/api/v1/campaigns/${campaignId}/call-lines`,
       params,
+    });
+  }
+
+  /** One contact's call line. */
+  async getCallLine(campaignId: string, lineId: string): Promise<CallLine> {
+    return this.request<CallLine>({
+      method: 'GET',
+      url: `/api/v1/campaigns/${campaignId}/call-lines/${lineId}`,
+    });
+  }
+
+  /**
+   * Every call line matching the filters, as CSV text. Large campaigns can take
+   * minutes, so this has no time limit unless you pass one.
+   */
+  async exportCallLines(
+    campaignId: string,
+    params?: CallLineFilters & { timezone?: string },
+    options: { timeout?: number } = {},
+  ): Promise<string> {
+    return this.request<string>({
+      method: 'GET',
+      url: `/api/v1/campaigns/${campaignId}/call-lines/export`,
+      params,
+      responseType: 'text',
+      timeout: options.timeout ?? 0,
+      maxContentLength: Infinity,
     });
   }
 
@@ -242,7 +371,7 @@ export class Campaigns {
    */
   async rerunPreview(
     campaignId: string,
-    params?: { filter?: string; max_short_seconds?: number },
+    params?: { filter?: RerunFilter; max_short_seconds?: number },
   ): Promise<any> {
     return this.request({
       method: 'GET',
@@ -257,13 +386,19 @@ export class Campaigns {
   async rerun(
     campaignId: string,
     body: {
-      filter?: string;
+      filter?: RerunFilter;
       max_short_seconds?: number;
       name?: string;
       start_immediately?: boolean;
+      /** Only these numbers, out of the ones the filter selects. */
+      phone_numbers?: string[];
+      agent_id?: string;
+      phone_number_ids?: string[];
+      /** `false` makes the re-run an AI agent call instead of the same broadcast. */
+      keep_broadcast?: boolean;
     } = {},
-  ): Promise<Campaign> {
-    return this.request<Campaign>({
+  ): Promise<RerunResult> {
+    return this.request<RerunResult>({
       method: 'POST',
       url: `/api/v1/campaigns/${campaignId}/rerun`,
       data: body,
@@ -271,21 +406,70 @@ export class Campaigns {
   }
 
   /**
-   * Preview contacts from a CSV/XLSX upload before creating a campaign.
+   * Stage the re-run's contacts instead of calling them, so they can go into a
+   * new campaign with different settings (`create({ contacts_upload_id })`).
    */
-  async previewContacts(file: File | Buffer | Blob): Promise<any> {
-    const formData = new FormData();
-    formData.append('file', file as any);
-
-    return this.request({
+  async stageRerun(
+    campaignId: string,
+    body: { filter?: RerunFilter; max_short_seconds?: number; phone_numbers?: string[] } = {},
+  ): Promise<StagedContacts> {
+    return this.request<StagedContacts>({
       method: 'POST',
-      url: '/api/v1/campaigns/contacts/preview',
-      data: formData,
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      url: `/api/v1/campaigns/${campaignId}/rerun-stage`,
+      data: body,
+    });
+  }
+
+  /**
+   * Read a CSV/XLSX list before creating a campaign. Pass the returned
+   * `upload_id` to `create({ contacts_upload_id })`.
+   */
+  async previewContacts(
+    file: File | Buffer | Blob,
+    options: { filename?: string; mode?: 'generic' | 'custom'; timeout?: number } = {},
+  ): Promise<StagedContacts> {
+    return this.request<StagedContacts>({
+      ...fileRequest('/api/v1/campaigns/contacts/preview', file, options.filename || 'contacts.csv', {
+        mode: options.mode,
+      }),
+      timeout: options.timeout ?? 120000,
+    });
+  }
+
+  /** Lists already used on this account, to call again without uploading. */
+  async listContactLists(params?: { limit?: number }): Promise<ContactList[]> {
+    const res = await this.request<{ lists?: ContactList[] }>({
+      method: 'GET',
+      url: '/api/v1/campaigns/contacts/history',
+      params,
+    });
+    return res?.lists ?? [];
+  }
+
+  /** Stage an earlier campaign's contacts for a new one. */
+  async reuseContacts(params: {
+    campaign_id: string;
+    mode?: 'generic' | 'custom';
+  }): Promise<StagedContacts> {
+    return this.request<StagedContacts>({
+      method: 'POST',
+      url: '/api/v1/campaigns/contacts/from-campaign',
+      data: params,
+      timeout: 120000,
+    });
+  }
+
+  /**
+   * Store your own voice for a broadcast. `pcm` is raw 24 kHz mono 16-bit audio.
+   * Pass the returned key as `broadcast.recording_pcm_key`.
+   */
+  async uploadBroadcastRecording(pcm: Buffer | Blob | ArrayBuffer): Promise<BroadcastRecording> {
+    return this.request<BroadcastRecording>({
+      method: 'POST',
+      url: '/api/v1/campaigns/broadcast-recordings',
+      data: pcm,
+      headers: { 'Content-Type': 'application/octet-stream' },
       maxBodyLength: Infinity,
-      maxContentLength: Infinity,
-    } as AxiosRequestConfig);
+    });
   }
 }

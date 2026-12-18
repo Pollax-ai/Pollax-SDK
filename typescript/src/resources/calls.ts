@@ -1,9 +1,11 @@
 import { AxiosRequestConfig } from 'axios';
 import {
   Call,
+  CallOperator,
   CallsPage,
   CreateCallParams,
   ListCallsParams,
+  LiveTranscript,
 } from '../types';
 
 /**
@@ -174,29 +176,79 @@ export class Calls {
   }
 
   /**
-   * Get call transcript
-   * 
+   * The finished call's transcript.
+   *
    * @example
-   * const transcript = await pollax.calls.getTranscript('CA123456789');
+   * const { transcript } = await pollax.calls.getTranscript('CA123456789');
    */
   async getTranscript(callSid: string): Promise<{ transcript: string; messages: any[] }> {
-    return this.request({
+    const { transcript } = (await this.retrieve(callSid)) as any;
+    if (Array.isArray(transcript)) {
+      return {
+        transcript: transcript
+          .map((m) => `${m.role ?? m.speaker ?? ''}: ${m.text ?? m.content ?? ''}`)
+          .join('\n'),
+        messages: transcript,
+      };
+    }
+    return { transcript: transcript ?? '', messages: [] };
+  }
+
+  /** Where the call's recording is stored. Use `getRecordingAudio` for the sound itself. */
+  async getRecording(callSid: string): Promise<{ url: string | null }> {
+    return { url: ((await this.retrieve(callSid)) as any).recording_url ?? null };
+  }
+
+  /** The recording's audio bytes. */
+  async getRecordingAudio(callSid: string): Promise<ArrayBuffer> {
+    return this.request<ArrayBuffer>({
       method: 'GET',
-      url: `/api/v1/calls/${callSid}/transcript`,
+      url: `/api/v1/calls/${callSid}/recording-audio`,
+      responseType: 'arraybuffer',
+      timeout: 120000,
     });
   }
 
-  /**
-   * Get call recording URL
-   * 
-   * @example
-   * const recording = await pollax.calls.getRecording('CA123456789');
-   */
-  async getRecording(callSid: string): Promise<{ url: string }> {
-    return this.request({
+  /** Lines spoken so far on a live call, from line `after` on. */
+  async getLiveTranscript(callSid: string, params?: { after?: number }): Promise<LiveTranscript> {
+    return this.request<LiveTranscript>({
       method: 'GET',
-      url: `/api/v1/calls/${callSid}/recording`,
+      url: `/api/v1/calls/${callSid}/live-transcript`,
+      params,
     });
+  }
+
+  /** A microphone token so a person can join a live AI call. */
+  async join(callSid: string, operator?: CallOperator): Promise<any> {
+    return this.request({
+      method: 'POST',
+      url: `/api/v1/calls/${callSid}/join`,
+      data: { operator },
+    });
+  }
+
+  /** Hold the AI, hand the call back to it, or take the call over. */
+  async control(
+    callSid: string,
+    action: 'hold' | 'resume' | 'takeover',
+    operator?: CallOperator,
+  ): Promise<any> {
+    return this.request({
+      method: 'POST',
+      url: `/api/v1/calls/${callSid}/control`,
+      data: { action, operator },
+    });
+  }
+
+  /** Totals for the calls matching the filters (made, answered, talk time). */
+  async statsSummary(params?: {
+    agent_id?: string;
+    date_from?: string;
+    date_to?: string;
+    search?: string;
+    hide_refused?: boolean;
+  }): Promise<any> {
+    return this.request({ method: 'GET', url: '/api/v1/calls/stats/summary', params });
   }
 
   /**

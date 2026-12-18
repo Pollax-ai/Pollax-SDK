@@ -142,51 +142,286 @@ export interface CallsPage {
  * Campaign types
  */
 
+export type CampaignStatus =
+  | 'draft' | 'scheduled' | 'running' | 'paused' | 'completed' | 'cancelled' | 'failed';
+
+/**
+ * One person to call. Extra columns fill `{placeholders}` in a broadcast and
+ * reach the agent as caller details.
+ */
+export interface CampaignContact {
+  /** Send `phone` or `phone_number`. */
+  phone?: string;
+  phone_number?: string;
+  name?: string;
+  email?: string;
+  metadata?: Record<string, any>;
+  [column: string]: any;
+}
+
+export interface CampaignStats {
+  total_calls: number;
+  completed: number;
+  failed: number;
+  pending: number;
+  in_progress: number;
+  busy: number;
+  no_answer: number;
+  /** Calls the network accepted. */
+  calls_made: number;
+  answered_calls: number;
+  pickup_rate: number | null;
+  /** Answered, then ended within `quick_hangup_seconds`. */
+  quick_hangup: number;
+  quick_hangup_seconds: number;
+  total_duration: number;
+  total_cost: number;
+  [key: string]: any;
+}
+
 export interface Campaign {
   id: string;
   name: string;
   agent_id?: string;
   agent_name?: string;
-  status: 'draft' | 'scheduled' | 'running' | 'paused' | 'completed' | 'cancelled';
+  status: CampaignStatus;
   scheduled_time?: string;
-  contacts: Array<{
-    name?: string;
-    phone: string;
-    email?: string;
-    metadata?: Record<string, any>;
-  }>;
+  contacts: CampaignContact[];
   total_contacts: number;
   completed_calls: number;
   successful_calls: number;
   failed_calls: number;
+  calls_made?: number;
+  pending_calls?: number;
+  in_progress_calls?: number;
+  phone_number_id?: string;
+  phone_number_ids?: string[];
+  phone_numbers_display?: string[];
+  concurrent_calls_limit?: number;
+  broadcast_config?: BroadcastConfig | null;
+  timezone?: string;
+  /** Only on `retrieve`. */
+  stats?: CampaignStats;
   tenant_id: string;
   created_at: string;
   updated_at: string;
+  [key: string]: any;
 }
 
-export interface CreateCampaignParams {
+export interface CampaignsPage {
+  campaigns: Campaign[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** A one-way message, instead of an AI conversation. */
+export interface BroadcastConfig {
+  /** Text to speak. `{column}` placeholders need `mode: 'custom'`. */
+  message?: string;
+  language?: string;
+  /** 0.5 to 2. */
+  speed?: number;
+  mode?: 'generic' | 'custom';
+  /** A stock voice, or one of your cloned voices. */
+  voice_id?: string;
+  /** Your own recording, from `campaigns.uploadBroadcastRecording`. */
+  recording_pcm_key?: string;
+  recording_duration_ms?: number;
+  /** Listen for a yes/no or a key press after the message. */
+  collect_input?: boolean;
+  /** Seconds to wait for the reply (2 to 60). */
+  reply_wait_sec?: number;
+  accept_yes?: boolean;
+  accept_key?: boolean;
+  [key: string]: any;
+}
+
+export interface CampaignTimeControls {
+  daily_auto_start_enabled?: boolean;
+  /** "09:00" */
+  daily_auto_start_time?: string;
+  daily_hard_stop_enabled?: boolean;
+  /** "21:00" */
+  daily_hard_stop_time?: string;
+  /** IANA name. Campaigns use India time unless you say otherwise. */
+  timezone?: string;
+}
+
+export interface CreateCampaignParams extends CampaignTimeControls {
   name: string;
   agent_id?: string;
+  /** One caller number. */
+  phone_number_id?: string;
+  /** Several caller numbers, used in turn. */
+  phone_number_ids?: string[];
   scheduled_time?: string;
-  contacts?: Array<{
-    name?: string;
-    phone: string;
-    email?: string;
-    metadata?: Record<string, any>;
-  }>;
+  /** Defaults to true. Set false together with `scheduled_time`. */
+  start_immediately?: boolean;
+  /** Up to 5,000 people. For more, upload a file and send `contacts_upload_id`. */
+  contacts?: CampaignContact[];
+  /** From `previewContacts`, `reuseContacts` or `stageRerun`. */
+  contacts_upload_id?: string;
+  /** Calls at the same time. */
+  concurrent_calls_limit?: number;
+  rate_limit_per_second?: number;
+  broadcast?: BroadcastConfig;
+  broadcast_mode?: 'generic' | 'custom';
+  auto_retry_enabled?: boolean;
+  max_retry_attempts?: number;
+  retry_schedule?: 'immediate' | 'nextday' | 'scheduled_time' | string;
+  retry_delay_days?: number;
+  retry_delay_hours?: number;
+  retry_on?: { failed?: boolean; busy?: boolean; no_answer?: boolean; voicemail?: boolean };
+  call_rescheduling_enabled?: boolean;
+  /** Pause by itself when too many calls fail. */
+  circuit_breaker_enabled?: boolean;
+  circuit_breaker_threshold_pct?: number;
+  circuit_breaker_window_seconds?: number;
+  circuit_breaker_min_calls?: number;
   /** Leave a voicemail on every call where an answering machine is detected. */
   enable_voicemail?: boolean;
   /** Voicemail message for the campaign. Falls back to the agent's configured message. */
   voicemail_message?: string;
-  /** One-way announcement spoken on pickup (rendered per-contact via variables), then hang up. */
+  /** Older form of `broadcast`. */
   announcement_message?: string;
+  [key: string]: any;
 }
 
-export interface UpdateCampaignParams {
+export type UpdateCampaignParams = Partial<
+  Omit<CreateCampaignParams, 'start_immediately' | 'contacts_upload_id'>
+> & { status?: CampaignStatus };
+
+export interface StagedContacts {
+  upload_id: string;
+  row_count: number;
+  columns: string[];
+  sample_rows?: Array<Record<string, any>>;
+  file_name?: string;
+  [key: string]: any;
+}
+
+export interface ContactList {
+  campaign_id: string;
+  campaign_name: string;
+  file_name?: string | null;
+  total_contacts: number;
+  created_at: string;
+  [key: string]: any;
+}
+
+export interface BroadcastRecording {
+  recording_pcm_key: string;
+  duration_ms: number;
+  sample_rate: number;
+}
+
+export type BroadcastReply = 'yes' | 'no' | 'key' | 'no_reply';
+
+export interface CallLineFilters {
+  status?: string;
+  interaction?: string;
+  phone?: string;
+  reply?: BroadcastReply;
+}
+
+export interface CallLine {
+  id: string;
+  campaign_id: string;
+  phone_number: string;
+  contact_name?: string | null;
+  contact_data?: Record<string, any>;
+  status: string;
+  duration: number;
+  called_at?: string | null;
+  call_sid?: string | null;
+  recording_url?: string | null;
+  reply?: BroadcastReply | null;
+  reply_text?: string | null;
+  [key: string]: any;
+}
+
+export interface CallLinesPage {
+  call_lines: CallLine[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CampaignAnalytics {
+  outcomes: Record<string, any>;
+  talk_time: Record<string, any>;
+  status_distribution: Array<{ status: string; count: string | number; percentage: string | number }>;
+  hourly_distribution: Array<{ hour: string | number; count: string | number }>;
+  /** Per caller number: dialled, answered, pickup rate and spam signal. */
+  number_health: Array<Record<string, any>>;
+  /** Null when the campaign does not listen for replies. */
+  broadcast_replies: null | {
+    yes: number;
+    no: number;
+    key: number;
+    no_reply: number;
+    heard: number;
+    yes_rate: number;
+    [key: string]: any;
+  };
+  [key: string]: any;
+}
+
+export interface CampaignActivityPage {
+  logs: Array<{
+    id: string;
+    action: string;
+    description: string;
+    created_at: string;
+    initiated_by: 'user' | 'system';
+    [key: string]: any;
+  }>;
+  total: number;
+}
+
+/** Which contacts a re-run calls. */
+export type RerunFilter =
+  | 'not_meaningfully_completed' | 'not_picked' | 'short_answered' | 'failed' | 'all'
+  // Broadcasts that listen for a reply:
+  | 'replied_interested' | 'replied_yes' | 'pressed_key' | 'replied_no' | 'no_reply'
+  | (string & {});
+
+export interface RerunResult {
+  campaign: Campaign;
+  source_campaign_id: string;
+  selected_count: number;
+  filter: string;
+  [key: string]: any;
+}
+
+/** The person stepping into a live call, as the transcript should name them. */
+export interface CallOperator {
+  ref?: string;
   name?: string;
-  agent_id?: string;
-  status?: 'draft' | 'scheduled' | 'running' | 'paused' | 'completed' | 'cancelled';
-  scheduled_time?: string;
+}
+
+export interface LiveTranscript {
+  call_sid: string;
+  lines: Array<{ seq: number; role: string; text: string; at?: string }>;
+  next: number;
+  ended: boolean;
+  end_status: string | null;
+}
+
+export interface Callback {
+  id: string;
+  status: string;
+  due_at: string;
+  reason?: string | null;
+  contact_name?: string | null;
+  [key: string]: any;
+}
+
+export interface CallbacksPage {
+  data: Callback[];
+  counts: Record<string, any>;
+  pagination: { total: number; limit: number; offset: number };
 }
 
 /**
@@ -402,15 +637,24 @@ export interface VoiceProfile {
   name: string;
   description?: string;
   voice_id: string;
-  provider: 'elevenlabs' | 'openai';
-  status: 'training' | 'ready' | 'failed';
+  provider: string;
+  gender?: 'male' | 'female' | null;
+  status: 'training' | 'ready' | 'failed' | string;
   tenant_id: string;
   created_at: string;
+  [key: string]: any;
 }
 
 export interface CreateVoiceProfileParams {
   name: string;
   description?: string;
-  audio_files: File[] | Buffer[];
-  provider?: 'elevenlabs' | 'openai';
+  /** The voice recording. Pollax clones from the first file. */
+  audio_files: Array<File | Buffer | Blob>;
+  provider?: string;
+  gender?: 'male' | 'female';
+  language?: string;
+  /** The speaker's recorded consent, where the voice service needs one. */
+  consent_file?: File | Buffer | Blob;
+  consent_language?: string;
+  consent_confirmed?: boolean;
 }

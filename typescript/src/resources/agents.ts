@@ -86,14 +86,6 @@ export class Agents {
   }
 
   /**
-   * Test an agent with a sample prompt
-   * 
-   * @example
-   * const response = await pollax.agents.test('agent_123', {
-   *   message: 'Hello, how can you help me?',
-   * });
-   */
-  /**
    * Bind knowledge document IDs to an agent.
    *
    * @example
@@ -103,10 +95,22 @@ export class Agents {
     return this.update(agentId, { knowledge_base_ids: knowledgeBaseIds });
   }
 
-  async test(agentId: string, params: { message: string }): Promise<{ response: string }> {
-    return this.request({
+  /** Copy an agent, with its prompt, voice and settings. */
+  async duplicate(agentId: string): Promise<Agent> {
+    return this.request<Agent>({
       method: 'POST',
-      url: `/api/v1/agents/${agentId}/test`,
+      url: `/api/v1/agents/${agentId}/duplicate`,
+    });
+  }
+
+  /** Let the agent book and place call-backs by itself, or stop it. */
+  async setAutoCallback(
+    agentId: string,
+    params: { enabled: boolean } & Record<string, any>,
+  ): Promise<{ auto_callback: Record<string, any> }> {
+    return this.request({
+      method: 'PUT',
+      url: `/api/v1/agents/${agentId}/auto-callback`,
       data: params,
     });
   }

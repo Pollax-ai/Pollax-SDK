@@ -26,23 +26,39 @@ export class PhoneNumbers {
     return Array.isArray(res) ? res : (res?.data ?? []);
   }
 
+  /** One number on the account. */
+  async retrieve(numberId: string): Promise<PhoneNumber> {
+    return this.request<PhoneNumber>({
+      method: 'GET',
+      url: `/api/v1/phone-numbers/${numberId}`,
+    });
+  }
+
+  /** Numbers already on the account that no agent uses. */
+  async listUnassigned(): Promise<PhoneNumber[]> {
+    return this.request<PhoneNumber[]>({
+      method: 'GET',
+      url: '/api/v1/phone-numbers/available',
+    });
+  }
+
   /**
-   * Search available phone numbers
+   * Numbers you can buy now.
    *
    * @example
-   * const numbers = await pollax.phoneNumbers.search({
-   *   country_code: 'US',
-   *   area_code: '415',
-   * });
+   * const numbers = await pollax.phoneNumbers.search({ country_code: 'IN', contains: '94' });
    */
-  async search(params: SearchPhoneNumbersParams): Promise<PhoneNumber[]> {
-    const res = await this.request<PhoneNumber[] | { numbers?: PhoneNumber[]; data?: PhoneNumber[] }>({
+  async search(params: SearchPhoneNumbersParams = {}): Promise<PhoneNumber[]> {
+    const res = await this.request<{ numbers?: any[] }>({
       method: 'GET',
-      url: '/api/v1/phone-numbers/search',
-      params,
+      url: '/api/v1/phone-numbers/catalog',
+      params: { country_iso: params.country_code || 'IN' },
     });
-    if (Array.isArray(res)) return res;
-    return res?.numbers ?? res?.data ?? [];
+    const wanted = [params.contains, params.area_code].filter(Boolean).map(String);
+    return (res?.numbers ?? [])
+      .map((n) => ({ ...n, phone_number: n.phone_number ?? n.e164 }))
+      .filter((n) => wanted.every((digits) => String(n.phone_number).includes(digits)))
+      .slice(0, params.limit ?? Infinity) as PhoneNumber[];
   }
 
   /**

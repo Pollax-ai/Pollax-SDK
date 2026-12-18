@@ -28,24 +28,31 @@ class PhoneNumbersResource:
         response = self._client.request("GET", "/api/v1/phone-numbers")
         return _as_phone_list(response)
 
+    def retrieve(self, number_id: str) -> PhoneNumber:
+        """One number on the account."""
+        return PhoneNumber(**self._client.request("GET", f"/api/v1/phone-numbers/{number_id}"))
+
+    def list_unassigned(self) -> List[PhoneNumber]:
+        """Numbers already on the account that no agent uses."""
+        return _as_phone_list(self._client.request("GET", "/api/v1/phone-numbers/available"))
+
     def search(
         self,
         country_code: Optional[str] = None,
         area_code: Optional[str] = None,
         contains: Optional[str] = None,
         limit: int = 10,
-    ) -> List[PhoneNumber]:
-        """Search available phone numbers."""
-        params: Dict[str, Any] = {"limit": limit}
-        if country_code:
-            params["country_code"] = country_code
-        if area_code:
-            params["area_code"] = area_code
-        if contains:
-            params["contains"] = contains
-
-        response = self._client.request("GET", "/api/v1/phone-numbers/search", params=params)
-        return _as_phone_list(response)
+    ) -> List[dict]:
+        """Numbers you can buy now."""
+        response = self._client.request(
+            "GET", "/api/v1/phone-numbers/catalog", params={"country_iso": country_code or "IN"}
+        )
+        wanted = [str(digits) for digits in (contains, area_code) if digits]
+        numbers = [
+            {**n, "phone_number": n.get("phone_number") or n.get("e164")}
+            for n in response.get("numbers") or []
+        ]
+        return [n for n in numbers if all(d in n["phone_number"] for d in wanted)][:limit]
 
     def purchase(self, phone_number: str) -> PhoneNumber:
         """Purchase a phone number."""

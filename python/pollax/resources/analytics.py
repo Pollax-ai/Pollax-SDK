@@ -1,6 +1,6 @@
 """Analytics resource"""
 
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 from ..models import DashboardStats
 
 if TYPE_CHECKING:
@@ -22,14 +22,27 @@ class AnalyticsResource:
         """Get call volume over time."""
         return self._client.request("GET", "/api/v1/analytics/call-volume", params={"period": period})
 
-    def get_agent_performance(self, agent_id: str) -> dict:
-        """Get agent performance metrics."""
-        return self._client.request("GET", f"/api/v1/analytics/agents/{agent_id}/performance")
+    def get_number_health(self, **window) -> dict:
+        """How each caller number is being answered, with its spam signal."""
+        return self._get("number-health", window)
 
-    def export(self, start_date: str, end_date: str, format: str = "csv") -> dict:
-        """Export analytics data."""
-        return self._client.request(
-            "GET",
-            "/api/v1/analytics/export",
-            params={"start_date": start_date, "end_date": end_date, "format": format},
-        )
+    def get_delivery_diagnostics(self, **window) -> dict:
+        """Why calls did not connect, for the account or one ``campaign_id``."""
+        return self._get("delivery-diagnostics", window)
+
+    def get_spend(self, **window) -> dict:
+        """Spend over time."""
+        return self._get("spend", window)
+
+    def get_top_agents(self, **window) -> dict:
+        """The busiest agents."""
+        return self._get("top-agents", window)
+
+    def get_concurrent_usage(self) -> dict:
+        """Calls in progress now, against the account's limit."""
+        return self._get("concurrent-usage", {})
+
+    def _get(self, path: str, window: dict) -> dict:
+        # ``period`` ("24h", "7d", "30d") or ``from_``/``to``: from is a Python keyword.
+        params = {k.rstrip("_"): v for k, v in window.items()}
+        return self._client.request("GET", f"/api/v1/analytics/{path}", params=params or None)

@@ -288,7 +288,8 @@ List all campaigns.
 
 ### listCallLines() / list_call_lines()
 
-`GET /campaigns/:id/call-lines` — per-contact lines (`limit` optional).
+`GET /campaigns/:id/call-lines` — per-contact lines, filtered by `status`,
+`interaction`, `phone` and `reply`, with `limit`, `offset`, `sort` and `order`.
 
 ### rerunPreview() / rerun_preview()
 
@@ -364,6 +365,34 @@ Pause a running campaign.
 | campaign_id | string | Yes | Campaign ID |
 
 **Returns:** `Campaign`
+
+### getAnalytics() / get_analytics()
+
+`GET /campaigns/:id/analytics` — outcomes, talk time, hourly spread, broadcast
+replies, and how each caller number is being answered.
+
+### getLogs() / get_logs()
+
+`GET /campaigns/:id/logs` — who did what and when.
+
+### exportCallLines() / export_call_lines()
+
+`GET /campaigns/:id/call-lines/export` — CSV text. Same filters as
+`listCallLines` (`status`, `interaction`, `phone`, `reply`) plus `timezone`.
+
+### updateTimeControls() / updateAutoRetry() / updateRescheduleSettings()
+
+Daily calling hours (India time by default), automatic retries, and call-backs
+the person asks for.
+
+### listContactLists() / reuseContacts() / stageRerun()
+
+Call an earlier list again. Pass the returned `upload_id` to
+`create({ contacts_upload_id })`.
+
+### uploadBroadcastRecording() / upload_broadcast_recording()
+
+Your own voice for a broadcast: raw 24 kHz mono 16-bit audio.
 
 ### getStats()
 
@@ -539,31 +568,21 @@ Get call volume over time.
 
 **Returns:** Call volume data
 
-### getAgentPerformance()
+### getNumberHealth() / getDeliveryDiagnostics() / getSpend() / getTopAgents()
 
-Get agent performance metrics.
+Each takes `period` (24h, 7d, 30d) or `from` and `to`. In Python, write `from_`.
+`getDeliveryDiagnostics` also takes `campaign_id`.
 
-**Parameters:**
+### getConcurrentUsage()
 
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| agent_id | string | Yes | Agent ID |
+Calls in progress now, against the account's limit.
 
-**Returns:** Performance metrics
+## Callbacks
 
-### export()
+### list() / update() / callNow()
 
-Export analytics data.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| start_date | string | Yes | Start date (YYYY-MM-DD) |
-| end_date | string | Yes | End date (YYYY-MM-DD) |
-| format | string | No | Export format (csv, json) |
-
-**Returns:** Exported data
+`GET /callbacks`, `PATCH /callbacks/:id` (`due_at`, `status: 'cancelled'`,
+`owner_user_id`, `reason`, `contact_name`), `POST /callbacks/:id/call-now`.
 
 ## Models
 

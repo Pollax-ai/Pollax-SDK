@@ -16,6 +16,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `{{variable}}` (also accepts `{variable}`) for agent prompts/welcome, `{variable}`
   for the one-way `announcement_message`. No API or signature change.
 
+## [1.5.0] - 2026-12-18
+
+Everything the Pollax campaign pages can do, from the SDK, plus repairs to
+methods that called addresses the API does not have.
+
+### Added (both SDKs)
+- **Campaign analytics** — `getAnalytics` (outcomes, talk time, hourly spread,
+  broadcast replies, number health and spam signal), `getLogs`, `getOverview`.
+- **Call lines** — `listCallLines` takes `status`, `interaction`, `phone`,
+  `reply`, `sort`, `order` and `offset`; `getCallLine`; `exportCallLines` (CSV).
+- **Campaign settings** — `updateTimeControls`, `updateAutoRetry`,
+  `updateRescheduleSettings`; `create` documents several caller numbers,
+  `broadcast`, concurrency, retries, calling hours and staged contact lists.
+- **Contact lists** — `listContactLists`, `reuseContacts`, `stageRerun`,
+  `uploadBroadcastRecording`; `previewContacts` takes `mode`.
+- **`callbacks` resource** — `list`, `update`, `callNow`.
+- **Calls** — `getLiveTranscript`, `join`, `control`, `getRecordingAudio`,
+  `statsSummary`.
+- **Analytics** — `getNumberHealth`, `getDeliveryDiagnostics`, `getSpend`,
+  `getTopAgents`, `getConcurrentUsage`.
+- **Agents** — `duplicate`, `setAutoCallback`.
+- **Phone numbers** — `retrieve`, `listUnassigned`.
+- **Voice cloning** — `providers`, `update`, recorded consent.
+
+### Fixed
+- `campaigns.list` always returned an empty list. `listPage` adds the total.
+- `campaigns.getStats`, `campaigns.uploadContacts`, `calls.getTranscript`,
+  `calls.getRecording`, `phoneNumbers.search` and every `voiceCloning` method
+  called addresses the API does not have, so they always failed.
+- `campaigns.rerun` returns `{ campaign, source_campaign_id, selected_count }`
+  in TypeScript; Python returns the new `Campaign`.
+- File uploads work with a Node `Buffer`, and Python uploads send the right
+  content type.
+- Errors on CSV and audio requests keep the server's message.
+
+### Removed
+- `agents.test`, `analytics.getAgentPerformance` and `analytics.export`. The API
+  never had them and every call failed. Use `analytics.getTopAgents`,
+  `calls.statsSummary` or `campaigns.exportCallLines`.
+
 ## [1.4.0] - 2026-11-21
 
 Campaign hangup controls and cheap live-call polling (mid-call status on Redis).

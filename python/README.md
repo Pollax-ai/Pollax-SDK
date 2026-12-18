@@ -100,9 +100,8 @@ agent = client.agents.update(
 # Delete an agent
 client.agents.delete("agent_123")
 
-# Test an agent
-response = client.agents.test("agent_123", "Hello, how can you help?")
-print(response)
+# Copy an agent
+copy = client.agents.duplicate("agent_123")
 ```
 
 ### Calls
@@ -216,15 +215,8 @@ print(f"Success rate: {stats.success_rate}")
 # Get call volume over time
 volume = client.analytics.get_call_volume(period="7d")
 
-# Get agent performance
-performance = client.analytics.get_agent_performance("agent_123")
-
-# Export data
-data = client.analytics.export(
-    start_date="2024-01-01",
-    end_date="2024-01-31",
-    format="csv",
-)
+# How each caller number is being answered, with its spam signal
+health = client.analytics.get_number_health(period="7d")
 ```
 
 ### Integrations
@@ -267,11 +259,11 @@ client.phone_numbers.release("num_123")
 
 ```python
 # Create a custom voice
-with open("sample1.wav", "rb") as f1, open("sample2.wav", "rb") as f2:
+with open("voice.wav", "rb") as recording:
     voice = client.voice_cloning.create(
         name="Custom Voice",
         description="My custom voice profile",
-        audio_files=[f1, f2],
+        audio_files=[recording],
         provider="elevenlabs",
     )
 

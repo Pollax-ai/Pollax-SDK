@@ -12,6 +12,7 @@ import { VoiceCloning } from './resources/voice-cloning';
 import { Webhooks } from './resources/webhooks';
 import { Wallet } from './resources/wallet';
 import { Tts } from './resources/tts';
+import { Callbacks } from './resources/callbacks';
 import { PollaxError } from './errors';
 
 /**
@@ -55,6 +56,19 @@ export interface PollaxConfig {
   tenantId?: string;
 }
 
+/** Text and audio requests get their error body unparsed; read the message out of it. */
+function readErrorBody(body: any): any {
+  const text = body instanceof ArrayBuffer || ArrayBuffer.isView(body)
+    ? new TextDecoder().decode(body as ArrayBuffer)
+    : body;
+  if (typeof text !== 'string') return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
 export class Pollax {
   private client: AxiosInstance;
   private maxRetries: number;
@@ -82,6 +96,7 @@ export class Pollax {
   public readonly webhooks: Webhooks;
   public readonly wallet: Wallet;
   public readonly tts: Tts;
+  public readonly callbacks: Callbacks;
 
   constructor(config: PollaxConfig) {
     if (!config.apiKey) {
@@ -93,7 +108,7 @@ export class Pollax {
     const headers: Record<string, string> = {
       'Authorization': `Bearer ${config.apiKey}`,
       'Content-Type': 'application/json',
-      'User-Agent': 'Pollax-SDK-TypeScript/1.4.0',
+      'User-Agent': 'Pollax-SDK-TypeScript/1.5.0',
     };
 
     if (config.tenantId) {
@@ -118,7 +133,8 @@ export class Pollax {
         if (error.response) {
           // Capture rate-limit info even on errors so 429 handlers can see it.
           this.captureRateLimit(error.response.headers);
-          const { status, data } = error.response;
+          const { status } = error.response;
+          const data = readErrorBody(error.response.data);
 
           // Handle rate limiting with exponential backoff
           if (status === 429 && this.maxRetries > 0) {
@@ -155,6 +171,7 @@ export class Pollax {
     this.webhooks = new Webhooks(this.request.bind(this));
     this.wallet = new Wallet(this.request.bind(this));
     this.tts = new Tts(this.request.bind(this));
+    this.callbacks = new Callbacks(this.request.bind(this));
   }
 
   /**

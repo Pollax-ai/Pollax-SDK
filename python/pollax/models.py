@@ -69,8 +69,11 @@ class Call(BaseModel):
 class Contact(BaseModel):
     """Campaign contact model"""
 
+    model_config = ConfigDict(extra="allow")
+
     name: Optional[str] = None
-    phone: str
+    phone: Optional[str] = None
+    phone_number: Optional[str] = None
     email: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
 
@@ -84,7 +87,7 @@ class Campaign(BaseModel):
     name: str
     agent_id: Optional[str] = None
     agent_name: Optional[str] = None
-    status: Optional[Literal["draft", "scheduled", "running", "paused", "completed", "cancelled"]] = None
+    status: Optional[Literal["draft", "scheduled", "running", "paused", "completed", "cancelled", "failed"]] = None
     scheduled_time: Optional[datetime] = None
     contacts: List[Contact] = Field(default_factory=list)
     total_contacts: int = 0
@@ -167,11 +170,14 @@ class ApiKey(BaseModel):
 class VoiceProfile(BaseModel):
     """Voice cloning profile model"""
 
+    model_config = ConfigDict(extra="allow")
+
     id: str
     name: str
     description: Optional[str] = None
-    voice_id: str
-    provider: Literal["elevenlabs", "openai"]
-    status: Literal["training", "ready", "failed"]
-    tenant_id: str
-    created_at: datetime
+    voice_id: Optional[str] = None
+    provider: Optional[str] = None
+    gender: Optional[str] = None
+    status: Optional[str] = None
+    tenant_id: Optional[str] = None
+    created_at: Optional[datetime] = None

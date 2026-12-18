@@ -1,6 +1,6 @@
 """Pollax API client"""
 
-from typing import Optional, Union
+from typing import Any, Optional, Union
 import hmac
 import hashlib
 import time
@@ -18,7 +18,11 @@ from .resources.voice_cloning import VoiceCloningResource
 from .resources.webhooks import WebhooksResource
 from .resources.wallet import WalletResource
 from .resources.tts import TtsResource
+from .resources.callbacks import CallbacksResource
 from .errors import PollaxError, AuthenticationError, NotFoundError, RateLimitError
+
+# Use the client's own timeout (None is a real value: wait forever).
+_CLIENT_TIMEOUT = object()
 
 
 class Pollax:
@@ -69,8 +73,7 @@ class Pollax:
 
         headers = {
             "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "Pollax-SDK-Python/1.4.0",
+            "User-Agent": "Pollax-SDK-Python/1.5.0",
         }
 
         if tenant_id:
@@ -95,6 +98,7 @@ class Pollax:
         self.webhooks = WebhooksResource(self)
         self.wallet = WalletResource(self)
         self.tts = TtsResource(self)
+        self.callbacks = CallbacksResource(self)
 
     def request(
         self,
@@ -106,8 +110,11 @@ class Pollax:
         files: Optional[dict] = None,
         data: Optional[dict] = None,
         headers: Optional[dict] = None,
+        content: Optional[bytes] = None,
+        response_type: str = "json",
+        timeout: object = _CLIENT_TIMEOUT,
         _retries: int = 0,
-    ) -> dict:
+    ) -> Any:
         """
         Make an HTTP request with automatic retries.
 
@@ -120,6 +127,9 @@ class Pollax:
             data: Multipart form fields (used with files)
             headers: Extra per-request headers (merged over client defaults).
                      Used to pass Idempotency-Key on mutating requests.
+            content: Raw request body, instead of ``json``.
+            response_type: ``json`` (default), ``text`` or ``bytes``.
+            timeout: Seconds for this request; ``None`` waits as long as it takes.
             _retries: Internal retry counter
 
         Returns:
@@ -132,27 +142,16 @@ class Pollax:
             RateLimitError: When rate limit exceeded
         """
         try:
+            options: dict = {"params": params, "headers": headers}
+            if timeout is not _CLIENT_TIMEOUT:
+                options["timeout"] = timeout
             if files or data is not None:
-                # Remove Content-Type for multipart/form-data
-                base_headers = {k: v for k, v in self.client.headers.items() if k != "Content-Type"}
-                if headers:
-                    base_headers.update(headers)
-                response = self.client.request(
-                    method,
-                    path,
-                    params=params,
-                    data=data,
-                    files=files,
-                    headers=base_headers,
-                )
+                options.update(data=data, files=files)
+            elif content is not None:
+                options["content"] = content
             else:
-                response = self.client.request(
-                    method,
-                    path,
-                    json=json,
-                    params=params,
-                    headers=headers,
-                )
+                options["json"] = json
+            response = self.client.request(method, path, **options)
 
             # Capture rate-limit info from every successful response so callers
             # can inspect it via client.last_rate_limit (Stripe-style pattern).
@@ -164,6 +163,10 @@ class Pollax:
             if not response.content:
                 return {}
 
+            if response_type == "text":
+                return response.text
+            if response_type == "bytes":
+                return response.content
             return response.json()
 
         except httpx.HTTPStatusError as e:
@@ -184,6 +187,9 @@ class Pollax:
                     files=files,
                     data=data,
                     headers=headers,
+                    content=content,
+                    response_type=response_type,
+                    timeout=timeout,
                     _retries=_retries + 1,
                 )
 
@@ -217,6 +223,9 @@ class Pollax:
                     files=files,
                     data=data,
                     headers=headers,
+                    content=content,
+                    response_type=response_type,
+                    timeout=timeout,
                     _retries=_retries + 1,
                 )
 

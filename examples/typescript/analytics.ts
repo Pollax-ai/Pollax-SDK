@@ -46,46 +46,16 @@ async function main() {
       });
     }
 
-    // Get agent performance
-    console.log('\n' + '='.repeat(50));
-    console.log('Agent Performance');
-    console.log('='.repeat(50));
-    
-    const agents = await pollax.agents.list({ is_active: true });
-    
-    for (const agent of agents) {
-      console.log(`\nAgent: ${agent.name} (${agent.id})`);
-      
-      try {
-        const performance = await pollax.analytics.getAgentPerformance(agent.id);
-        console.log(`  Total Calls: ${performance.total_calls}`);
-        console.log(`  Success Rate: ${performance.success_rate}%`);
-        console.log(`  Avg Duration: ${performance.avg_duration}`);
-        console.log(`  Total Minutes: ${performance.total_minutes}`);
-      } catch (error) {
-        console.log(`  No performance data available`);
-      }
+    // Recent campaigns, with who answered and which caller numbers look like spam
+    const { campaigns } = await pollax.campaigns.listPage({ limit: 5 });
+
+    for (const campaign of campaigns) {
+      const { outcomes, number_health } = await pollax.campaigns.getAnalytics(campaign.id);
+      console.log(`\nCampaign: ${campaign.name} (${campaign.status})`);
+      console.log('  Outcomes:', outcomes);
+      console.log('  Caller numbers:', number_health);
     }
 
-    // Export analytics data
-    console.log('\n' + '='.repeat(50));
-    console.log('Exporting Analytics Data');
-    console.log('='.repeat(50));
-    
-    const startDate = '2024-01-01';
-    const endDate = '2024-01-31';
-    
-    console.log(`\nExporting data from ${startDate} to ${endDate}...`);
-    
-    const csvData = await pollax.analytics.export({
-      start_date: startDate,
-      end_date: endDate,
-      format: 'csv',
-    });
-    
-    console.log('✓ Data exported successfully');
-    console.log(`  Format: CSV`);
-    
     // Get recent calls
     console.log('\n' + '='.repeat(50));
     console.log('Recent Calls');
