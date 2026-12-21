@@ -16,8 +16,9 @@ export class Agents {
    * const agent = await pollax.agents.create({
    *   name: 'Customer Support Agent',
    *   system_prompt: 'You are a helpful customer support agent.',
-   *   voice_id: 'alloy',
-   *   model: 'gpt-4',
+   *   provider: 'pollax',
+   *   language: 'en-IN',
+   *   welcome_message: 'Hello, how can I help you today?',
    * });
    */
   async create(params: CreateAgentParams): Promise<Agent> {
@@ -29,8 +30,8 @@ export class Agents {
   }
 
   /**
-   * List all agents
-   * 
+   * List all agents. `system_prompt` is left out; `retrieve` returns it.
+   *
    * @example
    * const agents = await pollax.agents.list({ is_active: true });
    */

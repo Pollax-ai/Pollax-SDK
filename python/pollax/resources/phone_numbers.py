@@ -32,6 +32,47 @@ class PhoneNumbersResource:
         """One number on the account."""
         return PhoneNumber(**self._client.request("GET", f"/api/v1/phone-numbers/{number_id}"))
 
+    def list_incoming_messages(self) -> List[dict]:
+        """Campaign messages a number can play to people who call it."""
+        return self._client.request("GET", "/api/v1/phone-numbers/incoming-messages")
+
+    def update_incoming_settings(
+        self,
+        phone_number_ids: List[str],
+        mode: str,
+        message: Optional[dict] = None,
+        forward: Optional[dict] = None,
+        forward_on_key: Optional[bool] = None,
+        call_back: Optional[bool] = None,
+    ) -> dict:
+        """Choose what your numbers do when someone calls them.
+
+        Args:
+            phone_number_ids: Up to 100 of your numbers.
+            mode: ``agent`` (the assigned AI agent answers), ``message`` (play a
+                campaign's message), ``forward`` (connect another phone) or
+                ``log`` (only record the call).
+            message: For ``message``: ``{"campaign_id": ...}`` from
+                ``list_incoming_messages``, plus ``collect_input``,
+                ``accept_yes``, ``accept_key`` and ``reply_wait_sec``.
+            forward: For ``forward`` or ``forward_on_key``: ``{"to": "9876543210",
+                "limit": 2}``. ``limit`` is calls forwarded at once (1 to 20).
+            forward_on_key: With ``message``: connect callers who press a key.
+            call_back: With ``message``: call back people whose call dropped.
+
+        Returns:
+            ``{"updated": n, "incoming_settings": {...}, "problems": [...]}``
+        """
+        body = {
+            "phone_number_ids": phone_number_ids, "mode": mode, "message": message,
+            "forward": forward, "forward_on_key": forward_on_key, "call_back": call_back,
+        }
+        return self._client.request(
+            "POST",
+            "/api/v1/phone-numbers/incoming-settings",
+            json={name: value for name, value in body.items() if value is not None},
+        )
+
     def list_unassigned(self) -> List[PhoneNumber]:
         """Numbers already on the account that no agent uses."""
         return _as_phone_list(self._client.request("GET", "/api/v1/phone-numbers/available"))

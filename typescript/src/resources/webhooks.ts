@@ -26,7 +26,8 @@ export interface CreateWebhookParams {
   url: string;
   /**
    * Event types to subscribe to. Use `['*']` for all.
-   * Examples: ['call.completed', 'call.failed', 'campaign.finished'].
+   * Pollax sends `call.completed`, `call.failed` and `callback.scheduled`,
+   * `callback.completed`, `callback.failed`, `callback.cancelled`.
    */
   events?: string[];
   description?: string;

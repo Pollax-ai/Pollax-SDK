@@ -173,7 +173,7 @@ def wait_for_call_completion(client, call_sid, max_wait=300):
     while time.time() - start_time < max_wait:
         call = client.calls.retrieve(call_sid)
         
-        if call.status not in ['queued', 'ringing', 'in-progress']:
+        if call.status in ('completed', 'failed', 'busy', 'no_answer', 'canceled', 'voicemail', 'transferred'):
             return call
         
         time.sleep(5)
@@ -195,7 +195,8 @@ async function makeResilientCall(
       
       // Wait for completion
       let status = call.status;
-      while (['queued', 'ringing', 'in-progress'].includes(status)) {
+      const FINISHED = ['completed', 'failed', 'busy', 'no_answer', 'canceled', 'voicemail', 'transferred'];
+      while (!FINISHED.includes(status)) {
         await sleep(5000);
         const updated = await pollax.calls.retrieve(call.call_sid);
         status = updated.status;

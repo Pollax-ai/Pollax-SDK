@@ -73,7 +73,7 @@ class Pollax:
 
         headers = {
             "Authorization": f"Bearer {api_key}",
-            "User-Agent": "Pollax-SDK-Python/1.5.0",
+            "User-Agent": "Pollax-SDK-Python/1.6.0",
         }
 
         if tenant_id:
@@ -197,6 +197,8 @@ class Pollax:
             try:
                 error_data = e.response.json()
                 message = error_data.get("error") or error_data.get("detail", str(e))
+                if isinstance(message, dict):
+                    message = message.get("message") or str(e)
             except Exception:
                 message = str(e)
 

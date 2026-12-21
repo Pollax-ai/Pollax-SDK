@@ -52,8 +52,9 @@ const pollax = new Pollax({ apiKey: process.env.POLLAX_API_KEY! });
 const agent = await pollax.agents.create({
   name: 'Customer Support Agent',
   system_prompt: 'You are a helpful customer support agent.',
-  voice_id: 'alloy',
-  model: 'gpt-4',
+  provider: 'pollax',
+  voice_id: 'pollax-meera-en',
+  language: 'en-IN',
 });
 
 const call = await pollax.calls.create({
@@ -75,8 +76,9 @@ pollax = Pollax(api_key=os.environ['POLLAX_API_KEY'])
 agent = pollax.agents.create(
     name='Customer Support Agent',
     system_prompt='You are a helpful customer support agent.',
-    voice_id='alloy',
-    model='gpt-4',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
 )
 
 call = pollax.calls.create(
@@ -87,15 +89,15 @@ call = pollax.calls.create(
 print(f'Call initiated: {call.call_sid}')
 ```
 
-## Resources (1.5+)
+## Resources (1.6+)
 
 | Resource | Examples |
 |----------|----------|
 | `agents` | create, list, update, `setKnowledgeBaseIds` |
-| `calls` | create, list, listPage, transfer, `listTransfers`, `broadcastHistory`, `getAnalysis`, **`live` / `liveCount`** |
-| `campaigns` | create, list, start/pause/resume/complete, **`pause({ hangup_active })`**, **`hangupActive`**, `getAnalytics`, `getLogs`, `listCallLines`, `exportCallLines`, `updateTimeControls`, `rerun`, `previewContacts`, `listContactLists` |
-| `knowledge` | create (text), upload, `uploadFile`, `addUrl`, search, stats |
-| `phoneNumbers` | list, search, purchase, assign/unassign, provision/deprovision, number request |
+| `calls` | create (AI call or one recorded message), list, listPage, **`export`** (CSV), transfer, `listTransfers`, `broadcastHistory`, `getAnalysis`, **`live` / `liveCount`** |
+| `campaigns` | create, list, start/pause/resume/complete, **`pause({ hangup_active })`**, **`hangupActive`**, `getAnalytics`, `getLogs`, `listCallLines`, `exportCallLines`, **`listIncomingCalls`**, `updateTimeControls`, `rerun`, `previewContacts`, `listContactLists` |
+| `knowledge` | create (text), upload (file, link or text), `uploadFile`, `addUrl`, search, stats |
+| `phoneNumbers` | list, search, purchase, assign/unassign, provision/deprovision, number request, **`listIncomingMessages`**, **`updateIncomingSettings`** |
 | `callbacks` | list, update, `callNow` |
 | `wallet` | get balance, ledger |
 | `tts` | `broadcastPreview` |
@@ -136,6 +138,38 @@ const { outcomes, number_health, broadcast_replies } =
 const csv = await pollax.campaigns.exportCallLines(campaigns[0].id, { reply: 'yes' });
 ```
 
+### Call filters, CSV and incoming calls (1.6)
+
+```typescript
+// Filter and sort on the server, over all your calls
+const calls = await pollax.calls.list({
+  campaign_id: 'campaign_123',
+  transferred: true,
+  sort_by: 'duration',
+  sort_dir: 'desc',
+});
+const csv = await pollax.calls.export({ campaign_id: 'campaign_123', timezone: 'Asia/Kolkata' });
+
+// People who called back on a campaign's numbers
+const { summary, calls: callers } = await pollax.campaigns.listIncomingCalls('campaign_123');
+
+// What a number does when someone calls it: agent, message, forward or log
+await pollax.phoneNumbers.updateIncomingSettings({
+  phone_number_ids: ['number_123'],
+  mode: 'forward',
+  forward: { to: '9876543210', limit: 3 },
+});
+```
+
+```python
+calls = pollax.calls.list(campaign_id='campaign_123', transferred=True, sort_by='duration', sort_dir='desc')
+csv = pollax.calls.export(campaign_id='campaign_123', timezone='Asia/Kolkata')
+incoming = pollax.campaigns.list_incoming_calls('campaign_123')
+pollax.phone_numbers.update_incoming_settings(
+    ['number_123'], 'forward', forward={'to': '9876543210', 'limit': 3},
+)
+```
+
 ## Personalizing calls with variables
 
 ```typescript
@@ -166,7 +200,7 @@ See [CHANGELOG.md](./CHANGELOG.md) and [docs/migration.md](./docs/migration.md).
 
 - [Quick start](./docs/quickstart.md)
 - [API reference](./docs/api-reference.md)
-- [Migration (up to 1.5)](./docs/migration.md)
+- [Migration (up to 1.6)](./docs/migration.md)
 - [Best practices](./docs/best-practices.md)
 - [Examples](./examples)
 - [Contributing](./CONTRIBUTING.md)

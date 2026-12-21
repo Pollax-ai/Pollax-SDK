@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-21
+
+Reads everything the API sends today, and adds the calls and incoming call
+settings released since 1.5.
+
+### Fixed
+- **Python: `agents.list`, `calls.list`, `integrations.list`, `api_keys.list` and
+  `analytics.get_stats` failed** as soon as an answer held something the SDK did
+  not know: a `pollax` agent, a call without an agent, a transferred call, a
+  `onesaz` integration, a rate sent as a number. Models now accept new values and
+  fields.
+- **`knowledge.upload` lost the content of files and web pages.** Files go to
+  `/knowledge/upload` with a proper file name, links to `/knowledge/url`, text to
+  `/knowledge`. Calling it with none of them now throws.
+- `apiKeys.list` returns a list, and `create` returns the new key as `key`.
+- `calls.transfer` sends the number under the name the API reads.
+- Python: `calls.transfer` failed after the transfer had already happened.
+- Python: `agents.create` no longer asks for OpenAI's GPT-4 when you do not
+  choose a provider.
+- Python: errors show the API's own message.
+- TypeScript: `provider`, `status` and integration types accept `pollax` and
+  other new values, so `as any` is no longer needed.
+
+### Added
+- **Calls** — `list`, `listPage` and `statsSummary` take `campaign_id`,
+  `search`, numbers, duration, dates, `transferred` and `is_callback`; `list` and
+  `listPage` also sort. `export` returns every matching call as CSV. `create`
+  takes `broadcast` to play one message without an agent;
+  `agent_id` can then be left out. `transfer` takes
+  `to_agent_id`, `queue_name`, `prefer_queue` and `reason`.
+- **Campaigns** — `listIncomingCalls`: who called back, with their replies.
+  `listCallLines` and `exportCallLines` take `reason` (`wrong_number`, `busy`,
+  `not_reachable`, `no_answer`, `not_connected`).
+- **Phone numbers** — `listIncomingMessages` and `updateIncomingSettings`: let a
+  number answer with the agent, play a message, forward or only log the call.
+- **Agents** — `language` on create, `welcome_message` on create and update.
+- **API keys** — `mode` (`live` or `test`) and an expiry in days.
+
+### Changed
+- Types follow the API: `Call.agent_id` can be `null`, `transfer` returns the
+  result of the transfer instead of a `Call`, and the dashboard rates are numbers.
+
 ### Documented
 - **Per-call personalization with `variables`** — documented how `variables`
   (already accepted by `calls.create` / `campaigns.create` since 1.1.0) flow into

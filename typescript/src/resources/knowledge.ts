@@ -1,4 +1,5 @@
 import { AxiosRequestConfig } from 'axios';
+import { PollaxError } from '../errors';
 import {
   KnowledgeDocument,
   UploadDocumentParams,
@@ -6,6 +7,15 @@ import {
   AddKnowledgeUrlParams,
   UploadKnowledgeFileParams,
 } from '../types';
+
+/** The upload address picks its reader by the file's ending, so the name needs one. */
+function documentFilename({ name: title, file, type }: UploadDocumentParams): string {
+  // The server drops everything before a slash.
+  const name = title.replace(/[\\/]/g, '-');
+  if (/\.(pdf|docx?|txt|md)$/i.test(name)) return name;
+  const ending = (file as File).name?.match(/\.[a-z0-9]+$/i)?.[0] ?? `.${type ?? 'txt'}`;
+  return name + ending;
+}
 
 export class Knowledge {
   constructor(private request: <T = any>(config: AxiosRequestConfig) => Promise<T>) {}
@@ -35,43 +45,26 @@ export class Knowledge {
   }
 
   /**
-   * Upload a document to the knowledge base (multipart POST /knowledge).
+   * Add a document from a file, a web address or text, whichever you give.
    *
    * @example
    * const doc = await pollax.knowledge.upload({
-   *   name: 'Product Manual',
+   *   name: 'Product Manual.pdf',
    *   file: pdfFile,
-   *   type: 'pdf',
    * });
    */
   async upload(params: UploadDocumentParams): Promise<KnowledgeDocument> {
-    const formData = new FormData();
-    formData.append('name', params.name);
-
-    if (params.file) {
-      formData.append('file', params.file as any);
+    const { name, file, url, content, agent_id } = params;
+    const owner = agent_id ? { agent_id } : {};
+    if (file) {
+      const filename = documentFilename(params);
+      const blob = file instanceof Blob ? file : new Blob([file as any]);
+      // A File sends its own name, so wrap it to send the document's.
+      return this.uploadFile(new Blob([blob], { type: blob.type }), { filename, ...owner });
     }
-    if (params.content) {
-      formData.append('content', params.content);
-    }
-    if (params.url) {
-      formData.append('url', params.url);
-    }
-    if (params.type) {
-      formData.append('type', params.type);
-    }
-    if (params.agent_id) {
-      formData.append('agent_id', params.agent_id);
-    }
-
-    return this.request<KnowledgeDocument>({
-      method: 'POST',
-      url: '/api/v1/knowledge',
-      data: formData,
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    if (url) return this.addUrl({ url, name, ...owner });
+    if (content) return this.create({ name, content, ...owner });
+    throw new PollaxError('knowledge.upload needs a file, content or url');
   }
 
   /**
@@ -90,7 +83,9 @@ export class Knowledge {
     const formData = new FormData();
     const filename = params.filename || 'document.bin';
     // Node FormData / undici accept (blob, filename); browsers take File directly.
-    if (typeof Blob !== 'undefined' && file instanceof Blob && !(file instanceof File)) {
+    // Node 18 has Blob but no File.
+    const isFile = typeof File !== 'undefined' && file instanceof File;
+    if (typeof Blob !== 'undefined' && file instanceof Blob && !isFile) {
       formData.append('file', file, filename);
     } else if (typeof Buffer !== 'undefined' && Buffer.isBuffer(file)) {
       formData.append('file', new Blob([file]), filename);

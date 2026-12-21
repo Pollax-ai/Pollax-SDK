@@ -1,6 +1,6 @@
 """Agents resource"""
 
-from typing import List, Optional, TYPE_CHECKING
+from typing import Any, List, Optional, TYPE_CHECKING
 from ..models import Agent
 
 if TYPE_CHECKING:
@@ -18,14 +18,18 @@ class AgentsResource:
         name: str,
         system_prompt: str,
         description: Optional[str] = None,
-        provider: str = "openai",
-        model: str = "gpt-4",
+        provider: Optional[str] = None,
+        model: Optional[str] = None,
         voice_provider: Optional[str] = None,
         voice_id: Optional[str] = None,
-        stt_provider: str = "deepgram",
+        stt_provider: Optional[str] = None,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
         config: Optional[dict] = None,
+        *,
+        language: Optional[str] = None,
+        welcome_message: Optional[str] = None,
+        **settings: Any,
     ) -> Agent:
         """
         Create a new AI agent.
@@ -34,14 +38,19 @@ class AgentsResource:
             name: Agent name
             system_prompt: System prompt for the agent
             description: Agent description
-            provider: LLM provider (openai, anthropic, ollama)
+            provider: ``pollax`` for Pollax's own voice AI (what the dashboard
+                uses), or openai, anthropic, gemini, ollama
             model: Model name
-            voice_provider: Voice provider (elevenlabs, openai, google)
+            voice_provider: Voice provider (pollax, elevenlabs, openai, google)
             voice_id: Voice ID
             stt_provider: Speech-to-text provider
             temperature: Model temperature
             max_tokens: Maximum tokens
             config: Additional configuration
+            language: The language the agent speaks, such as ``te-IN``
+            welcome_message: The first thing the agent says
+            **settings: Any other agent setting the API takes, such as
+                ``enable_call_recording=True``
         
         Returns:
             Created agent
@@ -50,7 +59,8 @@ class AgentsResource:
             >>> agent = client.agents.create(
             ...     name="Support Agent",
             ...     system_prompt="You are helpful",
-            ...     voice_id="alloy",
+            ...     provider="pollax",
+            ...     language="en-IN",
             ... )
         """
         data = {
@@ -65,6 +75,9 @@ class AgentsResource:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "config": config,
+            "language": language,
+            "welcome_message": welcome_message,
+            **settings,
         }
         # Remove None values
         data = {k: v for k, v in data.items() if v is not None}
@@ -79,8 +92,8 @@ class AgentsResource:
         limit: int = 100,
     ) -> List[Agent]:
         """
-        List all agents.
-        
+        List all agents. ``system_prompt`` is left out; ``retrieve`` returns it.
+
         Args:
             is_active: Filter by active status
             skip: Number of agents to skip

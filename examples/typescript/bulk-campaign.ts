@@ -20,7 +20,7 @@ async function main() {
     console.log('Creating agent...');
     const agent = await pollax.agents.create({
       name: 'Appointment Reminder Agent',
-      systemPrompt: `
+      system_prompt: `
         You are calling to remind customers about their upcoming appointment.
         
         - Be polite and brief
@@ -28,8 +28,9 @@ async function main() {
         - Ask if they need to reschedule
         - Thank them for their time
       `,
-      voice_id: 'shimmer',
-      model: 'gpt-4',
+      provider: 'pollax',
+      voice_id: 'pollax-meera-en',
+      language: 'en-IN',
     });
 
     console.log(`✓ Agent created: ${agent.id}`);

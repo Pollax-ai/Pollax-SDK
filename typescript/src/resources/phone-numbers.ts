@@ -1,5 +1,8 @@
 import { AxiosRequestConfig } from 'axios';
 import {
+  IncomingMessage,
+  IncomingSettingsParams,
+  IncomingSettingsResult,
   PhoneNumber,
   SearchPhoneNumbersParams,
   NumberRequest,
@@ -31,6 +34,32 @@ export class PhoneNumbers {
     return this.request<PhoneNumber>({
       method: 'GET',
       url: `/api/v1/phone-numbers/${numberId}`,
+    });
+  }
+
+  /** Campaign messages a number can play to people who call it. */
+  async listIncomingMessages(): Promise<IncomingMessage[]> {
+    return this.request<IncomingMessage[]>({
+      method: 'GET',
+      url: '/api/v1/phone-numbers/incoming-messages',
+    });
+  }
+
+  /**
+   * Choose what your numbers do when someone calls them.
+   *
+   * @example
+   * await pollax.phoneNumbers.updateIncomingSettings({
+   *   phone_number_ids: ['pn_1', 'pn_2'],
+   *   mode: 'forward',
+   *   forward: { to: '9876543210' },
+   * });
+   */
+  async updateIncomingSettings(params: IncomingSettingsParams): Promise<IncomingSettingsResult> {
+    return this.request<IncomingSettingsResult>({
+      method: 'POST',
+      url: '/api/v1/phone-numbers/incoming-settings',
+      data: params,
     });
   }
 

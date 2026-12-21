@@ -9,8 +9,9 @@ if TYPE_CHECKING:
 class WebhooksResource:
     """Tenant webhook subscriptions.
 
-    A subscription tells Pollax where to POST events (call.completed,
-    campaign.finished, etc.). Verify incoming events with
+    A subscription tells Pollax where to POST events: call.completed,
+    call.failed, and callback.scheduled, callback.completed, callback.failed or
+    callback.cancelled. Verify incoming events with
     :py:meth:`pollax.Pollax.verify_webhook_signature`.
     """
 

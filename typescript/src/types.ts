@@ -1,17 +1,28 @@
+/** Known values, plus any the API adds later. */
+type Known<T extends string> = T | (string & {});
+
 /**
  * Agent configuration and types
  */
+
+/** `pollax` is Pollax's own voice AI, and what the dashboard uses. */
+export type LlmProvider = Known<'pollax' | 'openai' | 'anthropic' | 'gemini' | 'ollama'>;
+export type VoiceProvider = Known<'pollax' | 'elevenlabs' | 'openai' | 'google' | 'cartesia'>;
+export type SttProvider = Known<'pollax' | 'deepgram' | 'whisper' | 'google' | 'gladia'>;
 
 export interface Agent {
   id: string;
   name: string;
   description?: string;
+  /** Left out by `agents.list`. Use `agents.retrieve` to read it. */
   system_prompt: string;
-  provider: 'openai' | 'anthropic' | 'ollama';
+  provider: LlmProvider;
   model: string;
-  voice_provider?: 'elevenlabs' | 'openai' | 'google';
+  voice_provider?: VoiceProvider;
   voice_id?: string;
-  stt_provider?: 'deepgram' | 'whisper' | 'google';
+  stt_provider?: SttProvider;
+  /** The language the agent replies in, such as `te-IN`. */
+  reply_language?: string;
   temperature?: number;
   max_tokens?: number;
   is_active: boolean;
@@ -23,33 +34,42 @@ export interface Agent {
   calls_count?: number;
   success_rate?: string;
   avg_duration?: string;
+  [key: string]: any;
 }
 
 export interface CreateAgentParams {
   name: string;
   system_prompt: string;
   description?: string;
-  provider?: 'openai' | 'anthropic' | 'ollama';
+  provider?: LlmProvider;
   model?: string;
-  voice_provider?: 'elevenlabs' | 'openai' | 'google';
+  voice_provider?: VoiceProvider;
   voice_id?: string;
-  stt_provider?: 'deepgram' | 'whisper' | 'google';
+  stt_provider?: SttProvider;
+  /** The language the agent speaks, such as `te-IN`. */
+  language?: string;
+  /** The first thing the agent says. */
+  welcome_message?: string;
   temperature?: number;
   max_tokens?: number;
   config?: Record<string, any>;
+  /** Any other agent setting the API takes, such as `enable_call_recording`. */
+  [key: string]: any;
 }
 
 export interface UpdateAgentParams {
   name?: string;
   description?: string;
   system_prompt?: string;
-  provider?: 'openai' | 'anthropic' | 'ollama';
+  provider?: LlmProvider;
   model?: string;
-  voice_provider?: 'elevenlabs' | 'openai' | 'google';
+  voice_provider?: VoiceProvider;
   voice_id?: string;
+  welcome_message?: string;
   is_active?: boolean;
   config?: Record<string, any>;
   knowledge_base_ids?: string[];
+  [key: string]: any;
 }
 
 export interface ListAgentsParams {
@@ -67,7 +87,7 @@ export interface ListAgentsParams {
  * Note: 1.0.0 incorrectly used hyphenated values ('in-progress','no-answer')
  * and 'queued' — corrected in 1.1.0 to mirror server emission.
  */
-export type CallStatus =
+export type CallStatus = Known<
   | 'initiated'
   | 'ringing'
   | 'in_progress'
@@ -75,11 +95,15 @@ export type CallStatus =
   | 'failed'
   | 'busy'
   | 'no_answer'
-  | 'voicemail';
+  | 'voicemail'
+  | 'transferred'
+  | 'canceled'
+>;
 
 export interface Call {
   call_sid: string;
-  agent_id: string;
+  /** Null when no agent took the call, such as a number that plays a message. */
+  agent_id: string | null;
   to_number: string;
   from_number?: string;
   status: CallStatus;
@@ -92,10 +116,18 @@ export interface Call {
   metadata?: Record<string, any>;
   created_at: string;
   agent_name?: string;
+  /** False for a simulated call made with a `sk_test_` key. */
+  livemode?: boolean;
+  /** Set by `calls.list`. */
+  transferred?: boolean;
+  /** Set by `calls.list`: the call was a call-back the person asked for. */
+  is_callback?: boolean;
+  [key: string]: any;
 }
 
 export interface CreateCallParams {
-  agent_id: string;
+  /** Needed unless you send `broadcast` or `announcement_message`. */
+  agent_id?: string;
   to_number: string;
   from_number?: string;
   metadata?: Record<string, any>;
@@ -108,20 +140,77 @@ export interface CreateCallParams {
    * with `variables`) and hang up — no AI conversation. For reminders/alerts.
    */
   announcement_message?: string;
+  /** A one-way message with its own voice and settings, instead of an AI conversation. */
+  broadcast?: string | BroadcastConfig;
   /** Variables substituted into announcement_message / agent prompts (e.g. {name}). */
   variables?: Record<string, any>;
 }
 
-export interface ListCallsParams {
+/** Which calls to list, total or export. All three read the same filters. */
+export interface CallFilters {
   agent_id?: string;
+  campaign_id?: string;
   status?: CallStatus;
   direction?: 'inbound' | 'outbound';
   /** ISO date (YYYY-MM-DD) lower bound on created_at. */
   date_from?: string;
   /** ISO date (YYYY-MM-DD) upper bound on created_at. */
   date_to?: string;
+  /** From this exact time on, with its zone: `2026-12-21T00:00:00+05:30`. */
+  created_from?: string;
+  /** Before this exact time, with its zone. */
+  created_before?: string;
+  /** Talk time in whole seconds, at least. */
+  duration_min?: number;
+  /** Talk time in whole seconds, at most. */
+  duration_max?: number;
+  transferred?: boolean;
+  /** Only call-backs people asked for, or only other calls. */
+  is_callback?: boolean;
+  /** Leave out calls the phone network refused to connect. */
+  hide_refused?: boolean;
   /** Free-text match on number / agent name. */
   search?: string;
+}
+
+export interface CallSorting {
+  sort_by?: 'date' | 'direction' | 'agent' | 'phone' | 'duration' | 'status' | 'cost';
+  sort_dir?: 'asc' | 'desc';
+}
+
+export interface ExportCallsParams extends CallFilters, CallSorting {
+  /** Zone for the dates in the file, such as `Asia/Kolkata`. */
+  timezone?: string;
+  /** Columns to keep, separated by commas. All of them when left out. */
+  columns?: string;
+}
+
+/** Where to send a live call. Give a number, a person on the team, or a queue. */
+export interface TransferCallParams {
+  /** Phone number to connect. */
+  to_external_number?: string;
+  /** Same as `to_external_number`. */
+  to_number?: string;
+  /** A person from your human agents. */
+  to_agent_id?: string;
+  /** Same as `to_agent_id`. */
+  human_agent_id?: string;
+  queue_name?: string;
+  /** Use the queue even when a number is set on the agent. */
+  prefer_queue?: boolean;
+  reason?: string;
+  /** `warm` tells the person about the call before connecting them. */
+  transfer_type?: 'cold' | 'warm';
+}
+
+export interface TransferCallResult {
+  success: boolean;
+  message?: string;
+  destination?: { number?: string; [key: string]: any };
+  [key: string]: any;
+}
+
+export interface ListCallsParams extends CallFilters, CallSorting {
   skip?: number;
   limit?: number;
   page?: number;
@@ -318,8 +407,12 @@ export interface BroadcastRecording {
 
 export type BroadcastReply = 'yes' | 'no' | 'key' | 'no_reply';
 
+/** Why a call was not answered. */
+export type CallReason = 'wrong_number' | 'busy' | 'not_reachable' | 'no_answer' | 'not_connected';
+
 export interface CallLineFilters {
   status?: string;
+  reason?: CallReason;
   interaction?: string;
   phone?: string;
   reply?: BroadcastReply;
@@ -336,9 +429,54 @@ export interface CallLine {
   called_at?: string | null;
   call_sid?: string | null;
   recording_url?: string | null;
+  /** Null when it was answered, or not called yet. */
+  reason?: CallReason | null;
   reply?: BroadcastReply | null;
   reply_text?: string | null;
   [key: string]: any;
+}
+
+export interface ListIncomingCallsParams {
+  outcome?: 'answered' | 'not_answered' | 'in_progress';
+  reply?: BroadcastReply;
+  /** Digits anywhere in the caller's number. */
+  phone?: string;
+  /** Up to 100. 20 when left out; 0 returns the summary alone. */
+  limit?: number;
+  offset?: number;
+}
+
+/** Calls a campaign's contacts made to you within 7 days of your call. */
+export interface IncomingCallsPage {
+  summary: {
+    total: number;
+    /** Different people. */
+    callers: number;
+    answered: number;
+    not_answered: number;
+    in_progress: number;
+    /** Answered, then ended within `early_end_seconds`. */
+    ended_early: number;
+    early_end_seconds: number;
+    answer_rate: number;
+    replies: { yes: number; no: number; key: number; no_reply: number };
+  };
+  calls: Array<{
+    id: string;
+    call_sid: string;
+    from_number: string;
+    to_number: string;
+    contact_name: string | null;
+    outcome: 'answered' | 'not_answered' | 'in_progress';
+    duration: number;
+    reply: BroadcastReply | null;
+    reply_text: string | null;
+    recording_url: string | null;
+    created_at: string;
+  }>;
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface CallLinesPage {
@@ -440,12 +578,14 @@ export interface KnowledgeDocument {
   created_at: string;
 }
 
+/** Give one of `file`, `url` or `content`. */
 export interface UploadDocumentParams {
   name: string;
-  file?: File | Buffer;
+  file?: File | Buffer | Blob;
   content?: string;
   url?: string;
-  type?: 'pdf' | 'txt' | 'docx' | 'url';
+  /** The kind of file, when neither `name` nor the file has an ending. */
+  type?: 'pdf' | 'txt' | 'md' | 'docx' | 'url';
   agent_id?: string;
 }
 
@@ -475,9 +615,19 @@ export interface UploadKnowledgeFileParams {
 export interface DashboardStats {
   total_calls: number;
   active_agents: number;
-  success_rate: string;
-  avg_duration: string;
+  /** Percentage of calls that were completed. */
+  success_rate: number;
+  /** Seconds. */
+  avg_duration: number;
   calls_by_status: Record<string, number>;
+  period?: string;
+  inbound_calls?: number;
+  outbound_calls?: number;
+  transferred_calls?: number;
+  /** Percentage of calls passed to a person. */
+  transfer_rate?: number;
+  /** Difference from the period before, as text such as "+12%". */
+  changes?: Record<string, string>;
 }
 
 export interface CallVolumeData {
@@ -492,10 +642,15 @@ export interface CallVolumeData {
  * Integration types
  */
 
+export type IntegrationType = Known<
+  | 'onesaz' | 'salesforce' | 'hubspot' | 'zoho' | 'pipedrive' | 'freshsales' | 'leadsquared'
+  | 'twilio' | 'slack' | 'zapier' | 'webhook'
+>;
+
 export interface Integration {
   id: string;
   name: string;
-  type: 'twilio' | 'salesforce' | 'hubspot' | 'slack' | 'zapier' | 'webhook';
+  type: IntegrationType;
   config: Record<string, any>;
   is_active: boolean;
   tenant_id: string;
@@ -505,7 +660,7 @@ export interface Integration {
 
 export interface CreateIntegrationParams {
   name: string;
-  type: 'twilio' | 'salesforce' | 'hubspot' | 'slack' | 'zapier' | 'webhook';
+  type: IntegrationType;
   config: Record<string, any>;
 }
 
@@ -527,6 +682,53 @@ export interface PhoneNumber {
   agent_id?: string | null;
   auto_renew?: boolean;
   status?: string;
+  /** What the number does with incoming calls. Null: the AI agent answers. */
+  incoming_settings?: Record<string, any> | null;
+}
+
+/** A campaign message a number can play to callers. */
+export interface IncomingMessage {
+  campaign_id: string;
+  name: string;
+  created_at: string;
+  /** Null when the message is your own recording. */
+  text: string | null;
+  is_recording: boolean;
+  collect_input: boolean;
+  accept_yes: boolean;
+  accept_key: boolean;
+  reply_wait_sec: number | null;
+}
+
+export interface IncomingSettingsParams {
+  /** Up to 100 of your numbers. */
+  phone_number_ids: readonly string[];
+  /**
+   * `agent`: the assigned AI agent answers. `message`: play a campaign's
+   * message. `forward`: connect another phone. `log`: only record the call.
+   */
+  mode: 'agent' | 'message' | 'forward' | 'log';
+  /** For `message`. `campaign_id` comes from `listIncomingMessages`. */
+  message?: {
+    campaign_id: string;
+    collect_input?: boolean;
+    accept_yes?: boolean;
+    accept_key?: boolean;
+    reply_wait_sec?: number;
+  };
+  /** For `forward`, or with `forward_on_key`. `limit` is calls forwarded at once (1 to 20). */
+  forward?: { to: string; limit?: number };
+  /** With `message`: connect callers who press a key. */
+  forward_on_key?: boolean;
+  /** With `message`: call back people whose call dropped. */
+  call_back?: boolean;
+}
+
+export interface IncomingSettingsResult {
+  updated: number;
+  incoming_settings: Record<string, any> | null;
+  /** Numbers saved, but not open to callers yet. */
+  problems: Array<{ phone_number: string; error: string }>;
 }
 
 export interface SearchPhoneNumbersParams {
@@ -625,6 +827,9 @@ export interface ApiKey {
 
 export interface CreateApiKeyParams {
   name: string;
+  /** `test` makes a `sk_test_` key, whose calls are simulated and free. */
+  mode?: 'live' | 'test';
+  expiresInDays?: number;
   permissions?: string[];
 }
 

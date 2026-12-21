@@ -24,9 +24,10 @@ const pollax = new Pollax({
 // Create an AI agent
 const agent = await pollax.agents.create({
   name: 'Customer Support Agent',
-  systemPrompt: 'You are a helpful customer support agent for Acme Corp.',
-  voice_id: 'alloy',
-  model: 'gpt-4',
+  system_prompt: 'You are a helpful customer support agent for Acme Corp.',
+  provider: 'pollax',
+  voice_id: 'pollax-meera-en',
+  language: 'en-IN',
 });
 
 // Make a call
@@ -36,7 +37,7 @@ const call = await pollax.calls.create({
   from_number: '+0987654321',
 });
 
-console.log(`Call initiated: ${call.callSid}`);
+console.log(`Call initiated: ${call.call_sid}`);
 ```
 
 ## Features
@@ -69,9 +70,9 @@ const pollax = new Pollax({
 const agent = await pollax.agents.create({
   name: 'Support Agent',
   system_prompt: 'You are a helpful assistant',
-  voice_provider: 'elevenlabs',
-  voice_id: 'voice_abc123',
-  model: 'gpt-4',
+  provider: 'pollax',
+  voice_id: 'pollax-meera-en',
+  language: 'en-IN',
 });
 
 // List agents
@@ -109,8 +110,14 @@ const calls = await pollax.calls.list({
   status: 'completed',
 });
 
+// All matching calls as CSV
+const csv = await pollax.calls.export({ status: 'completed', timezone: 'Asia/Kolkata' });
+
 // Get call
 const call = await pollax.calls.retrieve('CA123456');
+
+// Hand a live call to a person
+await pollax.calls.transfer('CA123456', { to_number: '+1111111111', reason: 'Asked about fees' });
 
 // End call
 await pollax.calls.end('CA123456');
@@ -148,17 +155,18 @@ await pollax.campaigns.hangupActive('campaign_123');
 
 // Get stats
 const stats = await pollax.campaigns.getStats('campaign_123');
+
+// People who called back
+const incoming = await pollax.campaigns.listIncomingCalls('campaign_123');
 ```
 
 ### Knowledge Base
 
 ```typescript
-// Upload document
-const doc = await pollax.knowledge.upload({
-  name: 'Product Manual',
-  file: pdfFile,
-  type: 'pdf',
-});
+// Add a PDF, Word (.docx) or text file, a web page, or text
+const doc = await pollax.knowledge.upload({ name: 'Product Manual.pdf', file: pdfFile });
+await pollax.knowledge.upload({ name: 'Fees', url: 'https://example.com/fees' });
+await pollax.knowledge.upload({ name: 'Timings', content: 'Open 9 am to 5 pm.' });
 
 // Search knowledge
 const results = await pollax.knowledge.search({
@@ -214,7 +222,7 @@ const pollax = new Pollax({ apiKey: 'sk_live_...' });
 const agent: Agent = await pollax.agents.create({
   name: 'Support Agent',
   system_prompt: 'You are helpful',
-  model: 'gpt-4', // TypeScript knows valid values
+  provider: 'pollax', // your editor suggests the known values
 });
 
 const call: Call = await pollax.calls.create({
@@ -225,7 +233,8 @@ const call: Call = await pollax.calls.create({
 
 ## Browser Usage
 
-The SDK works in modern browsers with module bundlers:
+The SDK works in modern browsers with module bundlers. Anyone who opens the page can read the
+key, so do this only on internal tools; public pages should call your own server:
 
 ```html
 <script type="module">

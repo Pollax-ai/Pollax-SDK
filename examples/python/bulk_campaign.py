@@ -26,8 +26,9 @@ agent = client.agents.create(
     - Ask if they need to reschedule
     - Thank them for their time
     ''',
-    voice_id='shimmer',
-    model='gpt-4',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
 )
 
 print(f'✓ Agent created: {agent.id}')

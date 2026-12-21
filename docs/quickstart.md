@@ -36,9 +36,10 @@ async function main() {
   // Create an AI agent
   const agent = await pollax.agents.create({
     name: 'Customer Support Agent',
-    systemPrompt: 'You are a helpful customer support agent.',
-    voice_id: 'alloy',
-    model: 'gpt-4',
+    system_prompt: 'You are a helpful customer support agent.',
+    provider: 'pollax',
+    voice_id: 'pollax-meera-en',
+    language: 'en-IN',
   });
 
   console.log('Agent created:', agent.id);
@@ -66,8 +67,9 @@ client = Pollax(api_key='sk_live_your_api_key_here')
 agent = client.agents.create(
     name='Customer Support Agent',
     system_prompt='You are a helpful customer support agent.',
-    voice_id='alloy',
-    model='gpt-4',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
 )
 
 print(f'Agent created: {agent.id}')
@@ -100,8 +102,9 @@ agent = client.agents.create(
     
     Be friendly, professional, and concise.
     ''',
-    voice_id='alloy',
-    model='gpt-4',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
 )
 
 # Make a call
@@ -119,7 +122,9 @@ call = client.calls.create(
 agent = client.agents.create(
     name='Appointment Reminder',
     system_prompt='You are calling to remind customers about their upcoming appointment.',
-    voice_id='shimmer',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
 )
 
 # Create a campaign
@@ -156,7 +161,6 @@ with open('product_catalog.pdf', 'rb') as f:
     doc = client.knowledge.upload(
         name='Product Catalog',
         file=f,
-        doc_type='pdf',
     )
 
 # Create sales agent with knowledge base access
@@ -167,8 +171,10 @@ agent = client.agents.create(
     Use the knowledge base to answer product questions accurately.
     Be persuasive but not pushy.
     ''',
-    voice_id='onyx',
-    model='gpt-4',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
+    knowledge_base_ids=[doc.id],
 )
 
 # Make outbound calls
@@ -229,7 +235,8 @@ import time
 call = client.calls.create(agent_id='agent_123', to_number='+1234567890')
 
 # Poll for completion
-while call.status in ['queued', 'ringing', 'in-progress']:
+FINISHED = ('completed', 'failed', 'busy', 'no_answer', 'canceled', 'voicemail', 'transferred')
+while call.status not in FINISHED:
     time.sleep(5)
     call = client.calls.retrieve(call.call_sid)
     print(f'Status: {call.status}')
@@ -245,7 +252,6 @@ if call.status == 'completed':
 - Read the [API Reference](./api-reference.md)
 - Explore [Examples](../examples)
 - Learn [Best Practices](./best-practices.md)
-- Check out [Advanced Features](./advanced-features.md)
 
 ## Get Help
 

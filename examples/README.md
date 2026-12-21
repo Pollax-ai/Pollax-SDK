@@ -201,7 +201,8 @@ while (true) {
 
 4. **Monitor call status before getting results**
    ```typescript
-   while (call.status === 'in-progress') {
+   const FINISHED = ['completed', 'failed', 'busy', 'no_answer', 'canceled', 'voicemail', 'transferred'];
+   while (!FINISHED.includes(call.status)) {
        await sleep(5000);
        call = await pollax.calls.retrieve(call.call_sid);
    }

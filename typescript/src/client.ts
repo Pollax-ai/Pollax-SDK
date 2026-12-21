@@ -108,7 +108,7 @@ export class Pollax {
     const headers: Record<string, string> = {
       'Authorization': `Bearer ${config.apiKey}`,
       'Content-Type': 'application/json',
-      'User-Agent': 'Pollax-SDK-TypeScript/1.5.0',
+      'User-Agent': 'Pollax-SDK-TypeScript/1.6.0',
     };
 
     if (config.tenantId) {

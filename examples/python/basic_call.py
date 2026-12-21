@@ -30,8 +30,9 @@ agent = client.agents.create(
     
     Be friendly, concise, and helpful.
     ''',
-    voice_id='alloy',
-    model='gpt-4',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
     temperature=0.7,
 )
 
@@ -56,7 +57,8 @@ print(f'  To: {call.to_number}')
 
 # Monitor call status
 print('\nMonitoring call status...')
-while call.status in ['queued', 'ringing', 'in-progress']:
+FINISHED = ('completed', 'failed', 'busy', 'no_answer', 'canceled', 'voicemail', 'transferred')
+while call.status not in FINISHED:
     time.sleep(5)
     call = client.calls.retrieve(call.call_sid)
     print(f'  Status: {call.status}')

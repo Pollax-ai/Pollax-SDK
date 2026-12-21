@@ -24,8 +24,9 @@ client = Pollax(api_key="sk_live_your_api_key_here")
 agent = client.agents.create(
     name="Customer Support Agent",
     system_prompt="You are a helpful customer support agent for Acme Corp.",
-    voice_id="alloy",
-    model="gpt-4",
+    provider="pollax",
+    voice_id="pollax-meera-en",
+    language="en-IN",
 )
 
 # Make a call
@@ -78,9 +79,9 @@ with Pollax(api_key="sk_live_...") as client:
 agent = client.agents.create(
     name="Support Agent",
     system_prompt="You are a helpful assistant",
-    voice_provider="elevenlabs",
-    voice_id="voice_abc123",
-    model="gpt-4",
+    provider="pollax",
+    voice_id="pollax-meera-en",
+    language="en-IN",
     temperature=0.7,
 )
 
@@ -121,6 +122,9 @@ calls = client.calls.list(
     status="completed",
 )
 
+# All matching calls as CSV
+csv = client.calls.export(status="completed", timezone="Asia/Kolkata")
+
 # Get call details
 call = client.calls.retrieve("CA123456")
 
@@ -131,8 +135,8 @@ client.calls.end("CA123456")
 live = client.calls.live(limit=100)
 count = client.calls.live_count()
 
-# Transfer a call
-client.calls.transfer("CA123456", to_number="+1111111111")
+# Hand a live call to a person
+result = client.calls.transfer("CA123456", to_number="+1111111111", reason="Asked about fees")
 
 # Get call transcript
 transcript = client.calls.get_transcript("CA123456")
@@ -174,19 +178,17 @@ print(f"Success rate: {stats['success_rate']}")
 ### Knowledge Base
 
 ```python
-# Upload a document
+# Add a PDF, Word (.docx) or text file
 with open("manual.pdf", "rb") as f:
-    doc = client.knowledge.upload(
-        name="Product Manual",
-        file=f,
-        doc_type="pdf",
-    )
+    doc = client.knowledge.upload(name="Product Manual", file=f)
+
+# Add a web page
+doc = client.knowledge.upload(name="Fees", url="https://example.com/fees")
 
 # Upload from text
 doc = client.knowledge.upload(
     name="FAQ",
     content="Q: How do I reset my password? A: Click forgot password...",
-    doc_type="txt",
 )
 
 # Search knowledge base
@@ -210,7 +212,7 @@ client.knowledge.delete("doc_123")
 stats = client.analytics.get_stats()
 print(f"Total calls: {stats.total_calls}")
 print(f"Active agents: {stats.active_agents}")
-print(f"Success rate: {stats.success_rate}")
+print(f"Success rate: {stats.success_rate}%")
 
 # Get call volume over time
 volume = client.analytics.get_call_volume(period="7d")
@@ -314,7 +316,9 @@ client = Pollax(api_key="sk_live_...")
 agent: Agent = client.agents.create(
     name="Support Agent",
     system_prompt="You are helpful",
-    model="gpt-4",
+    provider="pollax",
+    voice_id="pollax-meera-en",
+    language="en-IN",
 )
 
 # IDE autocomplete works perfectly

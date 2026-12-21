@@ -12,6 +12,8 @@ import {
   CampaignsPage,
   ContactList,
   CreateCampaignParams,
+  IncomingCallsPage,
+  ListIncomingCallsParams,
   RerunFilter,
   RerunResult,
   StagedContacts,
@@ -321,7 +323,7 @@ export class Campaigns {
 
   /**
    * List per-contact call lines for a campaign, with the same filters as the
-   * dashboard: status, phone, interaction level and broadcast reply.
+   * dashboard: status, reason, phone, interaction level and broadcast reply.
    */
   async listCallLines(
     campaignId: string,
@@ -335,6 +337,23 @@ export class Campaigns {
     return this.request<CallLinesPage>({
       method: 'GET',
       url: `/api/v1/campaigns/${campaignId}/call-lines`,
+      params,
+    });
+  }
+
+  /**
+   * Calls the campaign's contacts made back to you, with totals.
+   *
+   * @example
+   * const { summary, calls } = await pollax.campaigns.listIncomingCalls('c_1', { reply: 'yes' });
+   */
+  async listIncomingCalls(
+    campaignId: string,
+    params?: ListIncomingCallsParams,
+  ): Promise<IncomingCallsPage> {
+    return this.request<IncomingCallsPage>({
+      method: 'GET',
+      url: `/api/v1/campaigns/${campaignId}/incoming-calls`,
       params,
     });
   }

@@ -21,7 +21,6 @@ with open('product_manual.pdf', 'rb') as f:
     doc1 = client.knowledge.upload(
         name='Product Manual',
         file=f,
-        doc_type='pdf',
     )
     print(f'✓ Uploaded: {doc1.name} ({doc1.id})')
 
@@ -41,7 +40,6 @@ doc2 = client.knowledge.upload(
     Q: How long does shipping take?
     A: Standard shipping takes 5-7 business days. Express shipping is 2-3 days.
     ''',
-    doc_type='txt',
 )
 print(f'✓ Uploaded: {doc2.name} ({doc2.id})')
 
@@ -49,7 +47,6 @@ print(f'✓ Uploaded: {doc2.name} ({doc2.id})')
 doc3 = client.knowledge.upload(
     name='Company Website',
     url='https://example.com',
-    doc_type='url',
 )
 print(f'✓ Uploaded: {doc3.name} ({doc3.id})')
 
@@ -71,8 +68,10 @@ agent = client.agents.create(
     
     Always be helpful, accurate, and professional.
     ''',
-    voice_id='alloy',
-    model='gpt-4',
+    provider='pollax',
+    voice_id='pollax-meera-en',
+    language='en-IN',
+    knowledge_base_ids=[doc1.id, doc2.id, doc3.id],
 )
 
 print(f'✓ Agent created: {agent.id}')

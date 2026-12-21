@@ -222,18 +222,47 @@ class CampaignsResource:
         reply: Optional[str] = None,
         sort: Optional[str] = None,
         order: Optional[str] = None,
+        reason: Optional[str] = None,
     ) -> Any:
         """Per-contact call lines: ``{"call_lines": [...], "total": n}``.
 
         ``reply`` is yes, no, key or no_reply (broadcasts that listen for a reply).
+        ``reason`` is why a call was not answered: wrong_number, busy,
+        not_reachable, no_answer or not_connected.
         """
         return self._client.request(
             "GET",
             f"/api/v1/campaigns/{campaign_id}/call-lines",
             params=_given(
                 limit=limit, offset=offset, status=status, interaction=interaction,
-                phone=phone, reply=reply, sort=sort, order=order,
+                phone=phone, reply=reply, sort=sort, order=order, reason=reason,
             ),
+        )
+
+    def list_incoming_calls(
+        self,
+        campaign_id: str,
+        outcome: Optional[str] = None,
+        reply: Optional[str] = None,
+        phone: Optional[str] = None,
+        limit: Optional[int] = None,
+        offset: Optional[int] = None,
+    ) -> dict:
+        """Calls the campaign's contacts made back to you within 7 days.
+
+        Args:
+            outcome: answered, not_answered or in_progress.
+            reply: yes, no, key or no_reply.
+            phone: Digits anywhere in the caller's number.
+            limit: Up to 100. 20 when left out; 0 returns the totals alone.
+
+        Returns:
+            ``{"summary": {...}, "calls": [...], "total": n, ...}``
+        """
+        return self._client.request(
+            "GET",
+            f"/api/v1/campaigns/{campaign_id}/incoming-calls",
+            params=_given(outcome=outcome, reply=reply, phone=phone, limit=limit, offset=offset),
         )
 
     def get_call_line(self, campaign_id: str, line_id: str) -> dict:
@@ -251,13 +280,15 @@ class CampaignsResource:
         reply: Optional[str] = None,
         timezone: Optional[str] = None,
         timeout: Optional[float] = None,
+        reason: Optional[str] = None,
     ) -> str:
         """Every matching call line as CSV text. No time limit unless you pass one."""
         return self._client.request(
             "GET",
             f"/api/v1/campaigns/{campaign_id}/call-lines/export",
             params=_given(
-                status=status, interaction=interaction, phone=phone, reply=reply, timezone=timezone
+                status=status, interaction=interaction, phone=phone, reply=reply,
+                timezone=timezone, reason=reason,
             ),
             response_type="text",
             timeout=timeout,

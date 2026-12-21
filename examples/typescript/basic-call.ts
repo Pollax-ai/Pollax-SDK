@@ -20,7 +20,7 @@ async function main() {
     console.log('Creating agent...');
     const agent = await pollax.agents.create({
       name: 'Customer Support Agent',
-      systemPrompt: `
+      system_prompt: `
         You are a helpful customer support agent for Acme Corp.
         
         Your responsibilities:
@@ -31,8 +31,9 @@ async function main() {
         
         Be friendly, concise, and helpful.
       `,
-      voice_id: 'alloy',
-      model: 'gpt-4',
+      provider: 'pollax',
+      voice_id: 'pollax-meera-en',
+      language: 'en-IN',
       temperature: 0.7,
     });
 
@@ -57,7 +58,8 @@ async function main() {
 
     // Monitor call status
     console.log('\nMonitoring call status...');
-    while (['queued', 'ringing', 'in-progress'].includes(call.status)) {
+    const FINISHED = ['completed', 'failed', 'busy', 'no_answer', 'canceled', 'voicemail', 'transferred'];
+    while (!FINISHED.includes(call.status)) {
       await sleep(5000);
       call = await pollax.calls.retrieve(call.call_sid);
       console.log(`  Status: ${call.status}`);

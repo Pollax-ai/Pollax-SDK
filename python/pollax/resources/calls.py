@@ -1,10 +1,20 @@
 """Calls resource"""
 
-from typing import List, Optional, TYPE_CHECKING
+from datetime import datetime
+from typing import Any, List, Optional, TYPE_CHECKING, Union
 from ..models import Call
 
 if TYPE_CHECKING:
     from ..client import Pollax
+
+
+def _query(**filters: Any) -> Optional[dict]:
+    """Query parameters: only what was given, with times in the form the API reads."""
+    return {
+        name: value.isoformat() if isinstance(value, datetime) else value
+        for name, value in filters.items()
+        if value is not None
+    } or None
 
 
 class CallsResource:
@@ -15,8 +25,8 @@ class CallsResource:
 
     def create(
         self,
-        agent_id: str,
-        to_number: str,
+        agent_id: Optional[str] = None,
+        to_number: Optional[str] = None,
         from_number: Optional[str] = None,
         metadata: Optional[dict] = None,
         enable_voicemail: Optional[bool] = None,
@@ -24,27 +34,34 @@ class CallsResource:
         announcement_message: Optional[str] = None,
         variables: Optional[dict] = None,
         *,
+        broadcast: Optional[Union[str, dict]] = None,
         idempotency_key: Optional[str] = None,
     ) -> Call:
         """Create a new voice call.
 
         Args:
-            agent_id: ID of the agent to deploy on the call.
-            to_number: Destination phone number in E.164 format.
+            agent_id: ID of the agent to deploy on the call. Leave it out with
+                ``broadcast`` or ``announcement_message``.
+            to_number: Destination phone number in E.164 format. Required.
             from_number: Optional Pollax-owned outbound number.
             metadata: Tenant-defined metadata passed through to webhooks.
+            broadcast: A one-way message instead of an AI conversation: its
+                text, or a dict with ``message``, ``language``, ``voice_id``.
             idempotency_key: Optional value sent as the ``Idempotency-Key``
                 header. Pollax caches the response for 24 hours; a retry with
                 the same key and same body replays the original response
                 without dialing a second call. See
                 https://docs.pollax.ai/api#idempotency.
         """
-        data = {
-            "agent_id": agent_id,
-            "to_number": to_number,
-            "from_number": from_number,
-            "metadata": metadata or {},
-        }
+        if not to_number:
+            raise ValueError("calls.create needs a to_number")
+        data: dict = {"to_number": to_number, "metadata": metadata or {}}
+        if agent_id:
+            data["agent_id"] = agent_id
+        if from_number:
+            data["from_number"] = from_number
+        if broadcast:
+            data["broadcast"] = broadcast
         if enable_voicemail is not None:
             data["enable_voicemail"] = enable_voicemail
         if voicemail_message:
@@ -57,24 +74,6 @@ class CallsResource:
         response = self._client.request("POST", "/api/v1/calls", json=data, headers=headers)
         return Call(**response)
 
-    def _list_params(self, agent_id, status, direction, date_from, date_to, search, skip, limit, page):
-        params = {"skip": skip, "limit": limit}
-        if agent_id:
-            params["agent_id"] = agent_id
-        if status:
-            params["status"] = status
-        if direction:
-            params["direction"] = direction
-        if date_from:
-            params["date_from"] = date_from
-        if date_to:
-            params["date_to"] = date_to
-        if search:
-            params["search"] = search
-        if page is not None:
-            params["page"] = page
-        return params
-
     def list(
         self,
         agent_id: Optional[str] = None,
@@ -86,10 +85,12 @@ class CallsResource:
         skip: int = 0,
         limit: int = 100,
         page: Optional[int] = None,
+        **filters: Any,
     ) -> List[Call]:
-        """List calls with optional filters (status, agent, direction, date range, search)."""
-        params = self._list_params(agent_id, status, direction, date_from, date_to, search, skip, limit, page)
-        response = self._client.request("GET", "/api/v1/calls", params=params)
+        """List calls. Takes every filter ``list_page`` takes."""
+        response = self.list_page(
+            agent_id, status, direction, date_from, date_to, search, skip, limit, page, **filters
+        )
         items = response.get("data", []) if isinstance(response, dict) else (response or [])
         return [Call(**item) for item in items]
 
@@ -104,10 +105,41 @@ class CallsResource:
         skip: int = 0,
         limit: int = 100,
         page: Optional[int] = None,
+        **filters: Any,
     ) -> dict:
-        """List calls WITH pagination metadata ({"data": [...], "pagination": {...}})."""
-        params = self._list_params(agent_id, status, direction, date_from, date_to, search, skip, limit, page)
+        """List calls WITH pagination metadata ({"data": [...], "pagination": {...}}).
+
+        Args:
+            date_from, date_to: Days, ``YYYY-MM-DD``.
+            search: Part of a phone number or an agent's name.
+            **filters: ``campaign_id``; ``created_from`` and ``created_before``
+                (a ``datetime`` with its time zone, or
+                ``"2026-12-21T00:00:00+05:30"``); ``duration_min`` and
+                ``duration_max`` in seconds; ``transferred``, ``is_callback``
+                and ``hide_refused`` (True or False); ``sort_by`` (date,
+                direction, agent, phone, duration, status, cost) with
+                ``sort_dir`` (asc, desc).
+        """
+        params = _query(
+            agent_id=agent_id or None, status=status or None, direction=direction or None,
+            date_from=date_from or None, date_to=date_to or None, search=search or None,
+            skip=skip, limit=limit, page=page, **filters,
+        )
         return self._client.request("GET", "/api/v1/calls", params=params)
+
+    def export(self, timeout: Optional[float] = None, **filters: Any) -> str:
+        """Every matching call as CSV text. No time limit unless you pass one.
+
+        Takes the filters and sorting of ``list_page``, plus ``timezone`` for
+        the dates in the file and ``columns`` (names separated by commas).
+
+        Example:
+            >>> csv = client.calls.export(campaign_id="c_1", timezone="Asia/Kolkata")
+        """
+        return self._client.request(
+            "GET", "/api/v1/calls/export", params=_query(**filters),
+            response_type="text", timeout=timeout,
+        )
 
     def retrieve(self, call_sid: str) -> Call:
         """Get a single call by SID."""
@@ -131,14 +163,40 @@ class CallsResource:
         """Count live in-flight calls for the authenticated tenant."""
         return self._client.request("GET", "/api/v1/calls/live/count")
 
-    def transfer(self, call_sid: str, to_number: str) -> Call:
-        """Transfer a call to another number."""
-        response = self._client.request(
+    def transfer(
+        self,
+        call_sid: str,
+        to_number: Optional[str] = None,
+        *,
+        to_agent_id: Optional[str] = None,
+        queue_name: Optional[str] = None,
+        prefer_queue: Optional[bool] = None,
+        reason: Optional[str] = None,
+        transfer_type: Optional[str] = None,
+    ) -> dict:
+        """Transfer a live call to a phone number, a person on your team or a queue.
+
+        Args:
+            to_number: Phone number to connect.
+            to_agent_id: A person from your human agents, instead of a number.
+            queue_name: Queue to use when neither is given.
+            prefer_queue: Use the queue even when the agent has a number set.
+            reason: Why, for your records.
+            transfer_type: ``cold`` (default), or ``warm`` to tell the person
+                about the call before connecting them.
+
+        Returns:
+            ``{"success": True, "destination": {...}, "message": "..."}``
+        """
+        body = {
+            "to_external_number": to_number, "to_agent_id": to_agent_id, "queue_name": queue_name,
+            "prefer_queue": prefer_queue, "reason": reason, "transfer_type": transfer_type,
+        }
+        return self._client.request(
             "POST",
             f"/api/v1/calls/{call_sid}/transfer",
-            json={"to_number": to_number},
+            json={name: value for name, value in body.items() if value is not None},
         )
-        return Call(**response)
 
     def get_transcript(self, call_sid: str) -> dict:
         """The finished call's transcript."""
@@ -182,9 +240,13 @@ class CallsResource:
             json={"action": action, "operator": operator},
         )
 
-    def stats_summary(self, **filters) -> dict:
-        """Totals for the calls matching the filters (made, answered, talk time)."""
-        return self._client.request("GET", "/api/v1/calls/stats/summary", params=filters or None)
+    def stats_summary(self, **filters: Any) -> dict:
+        """Totals for the calls matching the filters (made, answered, talk time).
+
+        Takes the filters of ``list_page``. ``status`` and ``direction`` are
+        ignored: the answer counts each of them.
+        """
+        return self._client.request("GET", "/api/v1/calls/stats/summary", params=_query(**filters))
 
     def get_analysis(self, call_sid: str) -> Optional[dict]:
         """Best-effort post-call analysis (tries /analytics then /analysis)."""

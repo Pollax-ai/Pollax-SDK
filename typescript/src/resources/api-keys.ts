@@ -5,20 +5,21 @@ export class ApiKeys {
   constructor(private request: <T = any>(config: AxiosRequestConfig) => Promise<T>) {}
 
   /**
-   * Create a new API key
-   * 
+   * Create a new API key. `key` holds it in full, this once only.
+   *
    * @example
    * const apiKey = await pollax.apiKeys.create({
    *   name: 'Production Key',
-   *   permissions: ['read', 'write'],
+   *   mode: 'test',
    * });
    */
   async create(params: CreateApiKeyParams): Promise<ApiKey & { key: string }> {
-    return this.request<ApiKey & { key: string }>({
+    const made = await this.request<any>({
       method: 'POST',
       url: '/api/v1/api-keys',
       data: params,
     });
+    return { ...made, key: made.apiKey, key_prefix: made.keyPrefix };
   }
 
   /**
@@ -28,10 +29,11 @@ export class ApiKeys {
    * const keys = await pollax.apiKeys.list();
    */
   async list(): Promise<ApiKey[]> {
-    return this.request<ApiKey[]>({
+    const res = await this.request<{ apiKeys?: ApiKey[] }>({
       method: 'GET',
       url: '/api/v1/api-keys',
     });
+    return res?.apiKeys ?? [];
   }
 
   /**

@@ -1,11 +1,15 @@
 import { AxiosRequestConfig } from 'axios';
 import {
   Call,
+  CallFilters,
   CallOperator,
   CallsPage,
   CreateCallParams,
+  ExportCallsParams,
   ListCallsParams,
   LiveTranscript,
+  TransferCallParams,
+  TransferCallResult,
 } from '../types';
 
 /**
@@ -70,8 +74,7 @@ export class Calls {
 
   /**
    * List calls WITH pagination metadata (total / page / pageSize / totalPages).
-   * Use for call-log views; supports status / agent_id / direction / date_from /
-   * date_to / search / page / limit filters.
+   * Use for call-log views; takes every `CallFilters` filter, sorting and paging.
    *
    * @example
    * const { data, pagination } = await pollax.calls.listPage({ status: 'failed', page: 2 });
@@ -89,6 +92,24 @@ export class Calls {
       };
     }
     return res;
+  }
+
+  /**
+   * Every call matching the filters, as CSV text. Long lists can take minutes,
+   * so this has no time limit unless you pass one.
+   *
+   * @example
+   * const csv = await pollax.calls.export({ campaign_id: 'c_1', timezone: 'Asia/Kolkata' });
+   */
+  async export(params?: ExportCallsParams, options: { timeout?: number } = {}): Promise<string> {
+    return this.request<string>({
+      method: 'GET',
+      url: '/api/v1/calls/export',
+      params,
+      responseType: 'text',
+      timeout: options.timeout ?? 0,
+      maxContentLength: Infinity,
+    });
   }
 
   /**
@@ -160,18 +181,22 @@ export class Calls {
   }
 
   /**
-   * Transfer a call to another number
-   * 
+   * Transfer a live call to a phone number, a person on your team or a queue.
+   *
    * @example
    * await pollax.calls.transfer('CA123456789', {
    *   to_number: '+1234567890',
+   *   reason: 'Asked about fees',
    * });
    */
-  async transfer(callSid: string, params: { to_number: string }): Promise<Call> {
-    return this.request<Call>({
+  async transfer(
+    callSid: string,
+    { to_number, ...params }: TransferCallParams,
+  ): Promise<TransferCallResult> {
+    return this.request<TransferCallResult>({
       method: 'POST',
       url: `/api/v1/calls/${callSid}/transfer`,
-      data: params,
+      data: { ...(to_number ? { to_external_number: to_number } : {}), ...params },
     });
   }
 
@@ -240,14 +265,11 @@ export class Calls {
     });
   }
 
-  /** Totals for the calls matching the filters (made, answered, talk time). */
-  async statsSummary(params?: {
-    agent_id?: string;
-    date_from?: string;
-    date_to?: string;
-    search?: string;
-    hide_refused?: boolean;
-  }): Promise<any> {
+  /**
+   * Totals for the calls matching the filters (made, answered, talk time).
+   * `status` and `direction` are ignored: the answer counts each of them.
+   */
+  async statsSummary(params?: CallFilters): Promise<any> {
     return this.request({ method: 'GET', url: '/api/v1/calls/stats/summary', params });
   }
 

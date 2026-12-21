@@ -48,7 +48,7 @@ pollax.tts.broadcast_preview(text='Hello', language='hi', speed=1)
 
 None intended for 1.3.0. Existing 1.2 call sites (`agents`, `calls.create`, `campaigns.create`, `knowledge.upload` → `POST /knowledge`) keep working.
 
-Note: prefer `knowledge.uploadFile` for the binary `POST /knowledge/upload` path; `knowledge.upload` still posts multipart to `/knowledge`.
+Note: prefer `knowledge.uploadFile` for the binary `POST /knowledge/upload` path; `knowledge.upload` still posts multipart to `/knowledge` (fixed in 1.6).
 
 ## Onesaz / multi-tenant apps
 
@@ -100,3 +100,24 @@ pip install "pollax>=1.5.0"
   `consent_file` and `consent_confirmed`.
 - `agents.test`, `analytics.getAgentPerformance` and `analytics.export` are gone;
   the API never had them.
+
+# Migration guide: 1.5 → 1.6
+
+```bash
+npm install pollax@^1.6.0
+pip install "pollax>=1.6.0"
+```
+
+Nothing to change in code that runs today. These types now match what the API sends, so a
+TypeScript build can point at places to fix:
+
+- `Call.agent_id` can be `null`: an incoming call may have no AI agent.
+- `calls.transfer()` returns the result of the transfer, not a `Call`.
+- `analytics.getStats()` gives `success_rate` and `avg_duration` as numbers.
+- Provider, status and integration types accept values the SDK does not know yet.
+
+In Python, `agents.create()` no longer sends `provider="openai"` and `model="gpt-4"` when you leave
+them out. Pass `provider="pollax"`.
+
+`knowledge.upload()` now works for files and web pages. Before, it saved the document without
+their text; upload those documents again.

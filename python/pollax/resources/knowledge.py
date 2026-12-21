@@ -1,10 +1,22 @@
 """Knowledge resource"""
 
+import os
 from typing import List, Optional, TYPE_CHECKING, Union, BinaryIO, Any
 from ..models import KnowledgeDocument
 
 if TYPE_CHECKING:
     from ..client import Pollax
+
+_READABLE = {".pdf", ".docx", ".doc", ".txt", ".md"}
+
+
+def _filename(name: str, file: Any, doc_type: Optional[str]) -> str:
+    """The upload address picks its reader by the file's ending, so the name needs one."""
+    name = name.replace("/", "-").replace("\\", "-")  # the server drops everything before a slash
+    if os.path.splitext(name)[1].lower() in _READABLE:
+        return name
+    ending = os.path.splitext(str(getattr(file, "name", "")))[1]
+    return name + (ending or f".{doc_type or 'txt'}")
 
 
 class KnowledgeResource:
@@ -36,28 +48,18 @@ class KnowledgeResource:
         doc_type: Optional[str] = None,
         agent_id: Optional[str] = None,
     ) -> KnowledgeDocument:
-        """Upload a document via multipart POST /knowledge."""
-        files = {}
-        data: dict = {"name": name}
+        """Add a document from a file, a web address or text, whichever you give.
 
+        ``doc_type`` (pdf, docx, txt, md) tells the server how to read a file whose
+        name has no ending.
+        """
         if file is not None:
-            files["file"] = file
-        if content:
-            data["content"] = content
+            return self.upload_file(file, filename=_filename(name, file, doc_type), agent_id=agent_id)
         if url:
-            data["url"] = url
-        if doc_type:
-            data["type"] = doc_type
-        if agent_id:
-            data["agent_id"] = agent_id
-
-        response = self._client.request(
-            "POST",
-            "/api/v1/knowledge",
-            files=files if files else None,
-            data=data,
-        )
-        return KnowledgeDocument(**response)
+            return self.add_url(url, name=name, agent_id=agent_id)
+        if content:
+            return self.create(name, content, agent_id=agent_id)
+        raise ValueError("knowledge.upload needs a file, content or url")
 
     def upload_file(
         self,

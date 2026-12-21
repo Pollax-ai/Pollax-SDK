@@ -45,11 +45,13 @@ Create a new AI agent.
 | name | string | Yes | Agent name |
 | system_prompt | string | Yes | System prompt for the agent |
 | description | string | No | Agent description |
-| provider | string | No | LLM provider (openai, anthropic, ollama) |
-| model | string | No | Model name (gpt-4, claude-3, etc.) |
-| voice_provider | string | No | Voice provider (elevenlabs, openai, google) |
-| voice_id | string | No | Voice ID |
-| stt_provider | string | No | Speech-to-text provider |
+| provider | string | No | AI provider. Use `pollax`; any value the API accepts works |
+| model | string | No | Model name. Leave out for the default |
+| language | string | No | Language the agent speaks, such as `en-IN`, `hi-IN` or `te-IN`. On `update`, send `reply_language` and `stt_language` |
+| welcome_message | string | No | First words of the call |
+| voice_provider | string | No | Voice provider. Use `pollax` |
+| voice_id | string | No | Voice ID, for example `pollax-meera-en` |
+| stt_provider | string | No | Speech-to-text provider. Use `pollax` |
 | temperature | number | No | Model temperature (0-1) |
 | max_tokens | number | No | Maximum tokens |
 
@@ -61,8 +63,9 @@ Create a new AI agent.
 const agent = await pollax.agents.create({
   name: 'Support Agent',
   system_prompt: 'You are helpful',
-  voice_id: 'alloy',
-  model: 'gpt-4',
+  provider: 'pollax',
+  voice_id: 'pollax-meera-en',
+  language: 'en-IN',
 });
 ```
 
@@ -156,20 +159,42 @@ call = client.calls.create(
 )
 ```
 
-### list()
+To play one message instead of an AI call, leave `agent_id` out and pass `broadcast`, for example
+`{ message: 'School is closed today.' }`.
 
-List all calls.
+### list() / listPage() / list_page()
+
+List calls. Filters and sorting apply to all your calls, not only the page you ask for.
+`listPage` adds the total.
 
 **Parameters:**
 
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
-| agent_id | string | No | Filter by agent ID |
-| status | string | No | Filter by status |
+| agent_id | string | No | One agent |
+| campaign_id | string | No | One campaign |
+| status | string | No | For example `completed` or `failed` |
+| direction | string | No | `inbound` or `outbound` |
+| search | string | No | Phone number or agent name, or part of one |
+| duration_min / duration_max | number | No | Seconds |
+| date_from / date_to | string | No | Days, such as `2026-12-21` |
+| created_from / created_before | string | No | Exact times with their zone, such as `2026-12-21T09:30:00+05:30` |
+| transferred | boolean | No | Calls passed to a person |
+| is_callback | boolean | No | Call-backs people asked for |
+| hide_refused | boolean | No | Leave out calls the phone network refused |
+| sort_by | string | No | `date`, `duration`, `status`, `direction`, `agent`, `phone` or `cost` |
+| sort_dir | string | No | `asc` or `desc` |
 | skip | number | No | Number to skip |
 | limit | number | No | Maximum to return |
 
-**Returns:** `Call[]`
+**Returns:** `Call[]`. An incoming call without an AI agent has no `agent_id`.
+
+### export()
+
+The calls that match the same filters, as CSV text. `timezone` sets the zone of the dates,
+for example `Asia/Kolkata`; `columns` keeps only some columns.
+
+**Returns:** `string`
 
 ### retrieve()
 
@@ -197,16 +222,21 @@ End an active call.
 
 ### transfer()
 
-Transfer a call to another number.
+Hand a live call to a person. Without a destination, the agent's own transfer number or an
+available team member is used.
 
 **Parameters:**
 
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | call_sid | string | Yes | Call SID |
-| to_number | string | Yes | Transfer destination |
+| to_number | string | No | Phone number to transfer to |
+| to_agent_id | string | No | Team member to transfer to |
+| queue_name | string | No | Queue to transfer to |
+| prefer_queue | boolean | No | Try the queue before the number |
+| reason | string | No | Shown to the person who takes the call |
 
-**Returns:** `Call`
+**Returns:** the result of the transfer, not a `Call`
 
 ### getTranscript()
 
@@ -417,10 +447,10 @@ Upload a document to the knowledge base.
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | name | string | Yes | Document name |
-| file | File/Buffer | No | File to upload |
-| content | string | No | Text content |
-| url | string | No | URL to fetch |
-| type | string | No | Document type (pdf, txt, docx, url) |
+| file | File/Buffer | One of these | PDF, .docx, .txt or .md file, up to 10 MB |
+| content | string | One of these | Text |
+| url | string | One of these | Web page to read |
+| type | string | No | Ending of the file name when `name` has none (`pdf`, `docx`, `txt`, `md`) |
 
 **Returns:** `KnowledgeDocument`
 
@@ -431,7 +461,6 @@ with open('manual.pdf', 'rb') as f:
     doc = client.knowledge.upload(
         name='Product Manual',
         file=f,
-        doc_type='pdf',
     )
 ```
 
@@ -594,9 +623,9 @@ Calls in progress now, against the account's limit.
   name: string;
   description?: string;
   system_prompt: string;
-  provider: 'openai' | 'anthropic' | 'ollama';
+  provider: string;           // 'pollax', 'openai', …
   model: string;
-  voice_provider?: 'elevenlabs' | 'openai' | 'google';
+  voice_provider?: string;    // 'pollax', 'elevenlabs', …
   voice_id?: string;
   is_active: boolean;
   tenant_id: string;
@@ -613,10 +642,13 @@ Calls in progress now, against the account's limit.
 ```typescript
 {
   call_sid: string;
-  agent_id: string;
+  agent_id: string | null;    // null when no AI agent took part
   to_number: string;
   from_number?: string;
-  status: 'initiated' | 'ringing' | 'in_progress' | 'completed' | 'failed' | 'busy' | 'no_answer' | 'voicemail';
+  status: string;             // initiated, ringing, in_progress, completed, transferred, failed, busy, no_answer, canceled, …
+  transferred?: boolean;
+  is_callback?: boolean;
+  livemode?: boolean;         // false for calls made with a test key
   direction: 'inbound' | 'outbound';
   duration?: number;
   start_time?: string;
@@ -693,4 +725,6 @@ agents = client.agents.list(skip=0, limit=100)
 
 ## Webhooks
 
-See [Webhook Guide](./webhooks.md) for details on receiving real-time events.
+Live accounts send `call.completed`, `call.failed`, `callback.scheduled`, `callback.completed` and
+the other `callback.*` events. Subscribe with `webhooks.create` and check each request with
+`Pollax.verifyWebhookSignature` (Python: `Pollax.verify_webhook_signature`).
